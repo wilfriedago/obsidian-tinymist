@@ -17,8 +17,8 @@ accessibility evaluation. What it works toward:
 
 - **Everything works from the keyboard.** The plugin's actions are commands,
   so the command palette reaches them, and you can give any of them a hotkey:
-  open or toggle the preview, export a PDF, format, open a linked file, create
-  a file, or restart Tinymist. The exceptions are listed under
+  open, toggle, or focus the preview, export a PDF, format, open a linked
+  file, create a file, or restart Tinymist. The exceptions are listed under
   [Known limitations](#known-limitations).
 - **The plugin follows your Obsidian setup.** Colors, fonts, and font sizes come
   from Obsidian's theme variables, so a high-contrast theme, a larger font, or a
@@ -118,11 +118,16 @@ year. If maintenance moves to someone else, this section will name them.
 
 ## Known limitations
 
-- **Keys pressed in the preview do not scroll it, and the preview cannot be
+- **The arrow keys do not scroll the preview, and the preview cannot be
   scrolled from outside.** The rendered document is in an isolated frame that
-  Obsidian cannot reach. To move through a document, scroll with the mouse or
-  trackpad, or move the caret in the editor: the preview follows it when
-  **Sync with the editor** is on. This is on the
+  Obsidian cannot reach, and in it the arrow keys and Space do nothing. Run
+  **Typst: Focus preview** to use the keys the preview does answer: `j` and
+  `k` scroll a little, `h` and `l` scroll further, and Ctrl/Cmd `=` and `-`
+  zoom. PageUp, PageDown, Home, and End work only after you click in the
+  preview. While the preview has focus, Obsidian's hotkeys do not reach
+  Obsidian: press Tab, once or twice, or click outside the preview to leave it.
+  Moving the caret in the editor also scrolls the preview, when **Sync with the
+  editor** is on. Arrow keys and page-by-page movement are on the
   [roadmap](ROADMAP.md#keyboard-navigation-in-the-preview).
 - **A screen reader may not be able to read the rendered preview.** The frame
   is named after its document, but the pages inside it are drawn by Tinymist

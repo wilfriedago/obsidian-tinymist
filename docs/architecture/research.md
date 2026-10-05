@@ -230,6 +230,26 @@ it:
 The `sessionStorage` use is the reason the preview iframe carries **no**
 `sandbox` attribute — see [the architecture overview](./overview.md#preview-isolation).
 
+### The preview answers keys only once its frame has focus
+
+Checked against 0.15.8, with the preview in a cross-origin iframe driven by
+headless Chrome over the DevTools protocol:
+
+- The host page can focus the frame with `iframe.focus()`. Until it, or a click,
+  does, keys pressed in Obsidian never reach the frame.
+- With the frame focused, `j`/`k` scroll the container 50 px, `h`/`l` 500 px,
+  and Ctrl/Cmd `=`/`-` zoom (`tools/typst-preview-frontend/src/ws.ts`).
+- The arrow keys and Space are `preventDefault()`ed in every mode, and act only
+  in slide mode, so in document mode they do nothing at all.
+- PageUp, PageDown, Home, and End are left to the browser, which sends them to
+  the last-clicked scroller. They scroll after a click, but not after a
+  programmatic focus.
+- Tab from the focused frame moves first onto the frame's own scroll
+  container, then out to the host page.
+- `tinymist.scrollPreview` with `panelScrollByPosition` can jump to a page, but
+  nothing reports the page in view, so relative movement is not possible from
+  the editor.
+
 ### Project root resolution
 
 `crates/tinymist-project/src/entry.rs` resolves a document's root in this order:

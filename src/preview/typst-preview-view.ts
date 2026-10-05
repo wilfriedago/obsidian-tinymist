@@ -428,6 +428,24 @@ export class TypstPreviewView extends ItemView {
 		return this.vaultPath
 	}
 
+	/** Whether a rendered document is showing, rather than a message. */
+	hasFrame(): boolean {
+		return this.frame !== null
+	}
+
+	/**
+	 * Moves keyboard focus into the rendered document.
+	 *
+	 * Keys pressed there go to Tinymist's preview frontend, which scrolls on
+	 * `j`/`k` and `h`/`l` and zooms on Ctrl/Cmd `=`/`-`. They also stop reaching
+	 * Obsidian, hotkeys included, until Tab or a click moves focus back out.
+	 * That is why this is a command the reader runs, and not something done
+	 * whenever the preview becomes active.
+	 */
+	focusFrame(): void {
+		this.frame?.focus()
+	}
+
 	/**
 	 * Holds this preview on its document, or lets it follow the editor again.
 	 *

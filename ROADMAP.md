@@ -238,11 +238,25 @@ inside it never reach Obsidian, and Obsidian cannot scroll it from outside.
 That rules out the obvious implementation, and loosening the isolation to get
 it is not on the table.
 
-So the open question comes first: does Tinymist's preview frontend already
-handle these keys, or expose a way to scroll by page from the server side? If
-it does, this is a focus problem — making sure the frame has focus when the
-preview does. If it does not, the right place for it is upstream, where every
-editor gets it.
+What Tinymist's preview frontend does with keys, checked against 0.15.8 in a
+cross-origin frame like the plugin's:
+
+- Once its frame has focus, it scrolls on `j`/`k` and `h`/`l`, and zooms on
+  Ctrl/Cmd `=`/`-`. The frame can be focused from outside, so **Typst: Focus
+  preview** does that. Doing it whenever the preview becomes active would be
+  simpler, but it would also stop Obsidian's hotkeys from working until the
+  reader tabs out, so it is left to the command.
+- In document mode it calls `preventDefault()` on the arrow keys and Space
+  without acting on them. They only turn pages in slide mode. So the keys this
+  item asks for are blocked inside the frame, not just unhandled.
+- From the server side, `tinymist.scrollPreview` accepts `panelScrollByPosition`,
+  which jumps to a page. But the frontend never reports which page is showing,
+  so "the next page" cannot be worked out from outside.
+
+The rest is upstream. Tinymist's unreleased `typst-preview-frontend-ng` stops
+swallowing the arrow keys in document mode, which should give Up/Down native
+scrolling once it ships. Left/Right page navigation does not exist anywhere yet
+and needs proposing there.
 
 ---
 

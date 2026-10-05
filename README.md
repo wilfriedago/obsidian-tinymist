@@ -114,6 +114,7 @@ your source. Everything else lives in the command palette:
 | -------------------------------------- | ------------------------------------------------------------------------------------------- |
 | **Typst: Open preview**                | Show the rendered document                                                                  |
 | **Typst: Toggle preview**              | Show or hide it                                                                             |
+| **Typst: Focus preview**               | Read the preview from the keyboard                                                          |
 | **Typst: Open preview in this tab**    | Show it in place of the source                                                              |
 | **Typst: Export PDF**                  | Compile and write a PDF into the vault                                                      |
 | **Typst: Format document**             | Reformat the source                                                                         |
@@ -130,6 +131,12 @@ No default hotkeys are set, so nothing collides with yours. Bind your own under
 
 The preview's own controls float over the page: refresh, open source, and a
 theme button that steps between following the app, light, and dark.
+
+To read without the mouse, run **Typst: Focus preview**. Then `j` and `k`
+scroll a little, `h` and `l` scroll further, and Ctrl/Cmd `=` and `-` zoom.
+These keys come from Tinymist's preview, and the arrow keys do nothing there
+yet. While the preview has focus, Obsidian's hotkeys wait: press Tab or click
+outside the preview to get them back.
 
 To start a document, right-click any folder in the file explorer and choose
 **New Typst file**, or run **Typst: Create new Typst file**. Obsidian's own

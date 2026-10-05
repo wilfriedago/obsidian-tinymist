@@ -172,6 +172,10 @@ _Linked files_ — in `links.typ`
 - [ ] Two previews can hold different themes at once.
 - [ ] A preview's theme survives closing and reopening the vault.
 - [ ] Two `.typ` files can be previewed at once, each showing its own document.
+- [ ] From the editor, **Typst: Focus preview** activates the preview beside it, and `j`, `k`, `h`, and `l` then scroll it without a click.
+- [ ] Run from the preview tab itself, it does the same.
+- [ ] After it, Tab (once or twice) moves focus back out, and Obsidian's hotkeys work again.
+- [ ] The command is not offered when no preview is rendering, or when the preview shows a message instead of a document.
 
 _Following the active document_
 

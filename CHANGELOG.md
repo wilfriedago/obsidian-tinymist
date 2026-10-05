@@ -112,6 +112,12 @@ release turns them into its section and its GitHub release notes.
   `toml()` — compiles against unsaved edits. **New Hayagriva file** joins the
   menu. This claims every such file in the vault, so **Editor → Open YAML and
   TOML files** can hand them to another plugin instead.
+- **Read the preview from the keyboard.** **Typst: Focus preview** moves the
+  focus into the preview, where `j`/`k` and `h`/`l` scroll and Ctrl/Cmd `=`/`-`
+  zoom. Tab, or a click outside it, gives the focus back to Obsidian. Arrow
+  keys are not answered yet: Tinymist's preview ignores them outside slide
+  mode. Part of
+  [#35](https://github.com/wilfriedago/obsidian-tinymist/issues/35).
 
 ### Changed
 
