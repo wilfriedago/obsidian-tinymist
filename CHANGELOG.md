@@ -32,6 +32,22 @@ release turns them into its section and its GitHub release notes.
   raw, and a path's hover ended in two long `command:` links that did nothing.
   Hovers now render the way a note does, and a path's hover offers **Open in
   new tab** instead.
+- **A chapter previews as part of its document.** In a project whose
+  `typst.toml` names an `entrypoint`, opening a file that the entry point
+  includes or imports now compiles, diagnoses and previews it through the
+  entry point. Before, the file was compiled on its own, so every citation and
+  every reference to another chapter failed with "label does not exist", and the
+  preview stayed blank. The preview shows the whole document and still scrolls
+  to the caret in the chapter. A file the entry point does not reach is still
+  compiled on its own.
+- **A preview that cannot render says why.** When a document fails to compile
+  before the preview has shown anything, the pane says so and how many errors
+  there are, instead of staying blank.
+- **The status bar no longer says _ready_ for a document that does not
+  compile.** It also describes the previewed document while the preview has
+  focus, rather than reporting no problems.
+- **Closing a preview no longer stops diagnostics for other files.** Tinymist
+  kept compiling the closed preview's document until another preview started.
 
 ### Security
 
