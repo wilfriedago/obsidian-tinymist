@@ -117,6 +117,7 @@ your source. Everything else lives in the command palette:
 | **Typst: Open preview in this tab**  | Show it in place of the source                 |
 | **Typst: Export PDF**                | Compile and write a PDF into the vault         |
 | **Typst: Format document**           | Reformat the source                            |
+| **Typst: Open linked file**          | Open the file the path at the cursor names     |
 | **Typst: Create new Typst file**     | Add a `.typ` file where new notes go           |
 | **Typst: Create new BibLaTeX file**  | Add a `.bib` file where new notes go           |
 | **Typst: Create new Hayagriva file** | Add a Hayagriva `.yml` file where new notes go |
