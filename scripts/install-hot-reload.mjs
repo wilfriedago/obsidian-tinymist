@@ -14,13 +14,11 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 
 const RELEASE = 'https://github.com/pjeby/hot-reload/releases/latest/download'
 const FILES = ['main.js', 'manifest.json']
 
-// Not `import.meta.dirname`: see the note in dev-vault.mjs.
-const root = resolve(fileURLToPath(new URL('.', import.meta.url)), '..')
+const root = resolve(import.meta.dirname, '..')
 const target = resolve(root, 'test-vault/.obsidian/plugins/hot-reload')
 
 mkdirSync(target, { recursive: true })

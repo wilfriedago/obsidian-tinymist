@@ -110,15 +110,18 @@ what it is doing.
 Press the **book** button in the editor's tab bar to open the preview beside
 your source. Everything else lives in the command palette:
 
-| Command                            |                                             |
-| ---------------------------------- | ------------------------------------------- |
-| **Typst: Open preview**            | Show the rendered document                  |
-| **Typst: Toggle preview**          | Show or hide it                             |
-| **Typst: Export PDF**              | Compile and write a PDF into the vault      |
-| **Typst: Format document**         | Reformat the source                         |
-| **Typst: Create new Typst file**   | Add a `.typ` file where new notes go        |
-| **Typst: Show project root**       | Which folder this document compiles against |
-| **Typst: Restart language server** | Restart Tinymist                            |
+| Command                              |                                                |
+| ------------------------------------ | ---------------------------------------------- |
+| **Typst: Open preview**              | Show the rendered document                     |
+| **Typst: Toggle preview**            | Show or hide it                                |
+| **Typst: Open preview in this tab**  | Show it in place of the source                 |
+| **Typst: Export PDF**                | Compile and write a PDF into the vault         |
+| **Typst: Format document**           | Reformat the source                            |
+| **Typst: Create new Typst file**     | Add a `.typ` file where new notes go           |
+| **Typst: Create new BibLaTeX file**  | Add a `.bib` file where new notes go           |
+| **Typst: Create new Hayagriva file** | Add a Hayagriva `.yml` file where new notes go |
+| **Typst: Show project root**         | Which folder this document compiles against    |
+| **Typst: Restart language server**   | Restart Tinymist                               |
 
 No default hotkeys are set, so nothing collides with yours. Bind your own under
 **Settings → Hotkeys**.
@@ -222,20 +225,22 @@ a PDF renderer — opening any PDF uses Obsidian's own viewer.
 
 ## Settings
 
-| Setting                  | Default        |                                               |
-| ------------------------ | -------------- | --------------------------------------------- |
-| Tinymist executable      | empty          | Empty means "find it automatically"           |
-| Project root             | Automatic      | See [Projects](#projects)                     |
-| Preview refresh          | As you type    | Or on save                                    |
-| Preview theme            | Follow the app | Light, dark, or follow Obsidian               |
-| Sync with the editor     | on             | Click the preview to move the caret, and back |
-| Show diagnostics         | on             | Underline compiler errors                     |
-| Enable the formatter     | on             |                                               |
-| Open YAML and TOML files | on             | Claims every `.yml`/`.yaml`/`.toml`           |
-| PDF folder               | empty          | Empty means "beside the document"             |
-| Replace existing PDFs    | off            |                                               |
-| Use system fonts         | on             |                                               |
-| Logging                  | Off            | Raise to `debug` when reporting a problem     |
+| Setting                    | Default        |                                                             |
+| -------------------------- | -------------- | ----------------------------------------------------------- |
+| Tinymist executable        | empty          | Empty means "find it automatically"                         |
+| Project root               | Automatic      | See [Projects](#projects)                                   |
+| Preview refresh            | As you type    | Or on save                                                  |
+| Preview theme              | Follow the app | Light, dark, or follow Obsidian                             |
+| Follow the active document | on             | A preview switches to the document you open; pin it to stop |
+| Render only visible pages  | on             | Much faster on a long document                              |
+| Sync with the editor       | on             | Click the preview to move the caret, and back               |
+| Show diagnostics           | on             | Underline compiler errors                                   |
+| Enable the formatter       | on             |                                                             |
+| Open YAML and TOML files   | on             | Claims every `.yml`/`.yaml`/`.toml`                         |
+| PDF folder                 | empty          | Empty means "beside the document"                           |
+| Replace existing PDFs      | off            |                                                             |
+| Use system fonts           | on             |                                                             |
+| Logging                    | Warn           | Raise to `debug` when reporting a problem                   |
 
 ## Privacy and network use
 
