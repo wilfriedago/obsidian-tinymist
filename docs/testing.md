@@ -119,6 +119,7 @@ Each line is pass/fail, with the acceptance criterion it comes from.
 - [ ] In the quick switcher, typing `draft.typ` and pressing Enter creates `draft.typ` (not `draft.typ.md`) and opens it in the Typst editor, not a Markdown one. `refs.bib`, `refs.yml`, and `typst.toml` do the same in the data file editor.
 - [ ] With **Open YAML and TOML files** off and Obsidian restarted, `refs.yml` typed in the quick switcher stays `refs.yml.md`, a Markdown note.
 - [ ] With `draft.typ` already in the vault, typing `draft.typ` in the quick switcher opens it rather than creating anything, and a Markdown note named `notes.typ.md` with content in it is never renamed, including when Obsidian restarts.
+- [ ] With another Typst plugin that registers `.typ` enabled first (Typstian, or the other `obsidian-tinymist`), Tinymist still loads, one notice names `.typ` and says to disable the other plugin, and **Settings → Tinymist** shows **File type conflict**. Disabling the other plugin and pressing **Try again** hides the row, and `.typ` files then open in the Typst editor. Changing an unrelated setting does not show the notice again.
 
 **Editing**
 

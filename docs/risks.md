@@ -67,18 +67,42 @@ adding a tested-up-to version and a warning above it.
 
 ## R3. Only one plugin can own `.typ`
 
-**Severity: medium**
+**Severity: was medium, now addressed**
 
 `registerExtensions(['typ'], …)` is global. If another Typst plugin (Typstian,
-for instance) is enabled in the same vault, whichever registers last wins, and
-the outcome is confusing rather than announced. Typstian's own README warns about
-the same thing from the other side.
+for instance) is enabled in the same vault, only one of them can open `.typ`
+files. Typstian's own README warns about the same thing from the other side.
 
-**Currently mitigated by:** nothing in code.
+**What Obsidian actually does**, read from `ViewRegistry` in Obsidian 1.15.1:
+the _first_ plugin to register an extension keeps it, and every later call
+throws `Attempting to register an existing file extension "typ"`, after
+checking all the extensions passed and before writing any. Nothing is
+overridden and nothing is half-claimed. Disabling a plugin unregisters its
+extensions, so the next claim succeeds.
 
-**Settled by:** detecting on load that `.typ` is already claimed and showing a
-single clear notice naming the conflict. Obsidian does not expose a supported API
-for this, so it needs investigation.
+Until this was addressed, `.typ` was the one extension claimed without a guard,
+so when the other plugin loaded first the throw escaped `onload`. Obsidian
+showed "Failed to load plugin tinymist" and nothing else: no settings tab, no
+commands, no hint of why. When this plugin loaded first, the other one failed
+the same way instead.
+
+**Addressed by:** every extension, `.typ` included, is claimed on its own and
+guarded. A conflict now costs only that extension. On load, and again when
+**Open YAML and TOML files** is turned on, a single notice names each
+extension another plugin holds and what to do: disable the other plugin, or,
+for `.yml`, `.yaml`, and `.toml`, turn the setting off. The settings tab shows
+the same explanation for as long as the conflict lasts, with a **Try again**
+button that claims the extensions again once the other plugin is disabled.
+Unrelated setting changes do not repeat the notice.
+
+The detection uses only the public `registerExtensions`; the throw is the
+signal. Obsidian's undocumented `app.viewRegistry` could say which view type
+holds an extension, but a view type is not something a user can act on, so
+the notice says "another plugin" rather than naming it.
+
+**Not covered:** a plugin that loads _after_ this one and forcibly unregisters
+`.typ` before claiming it. Seeing that needs the undocumented
+`extensions-updated` event, and no Typst plugin is known to do it.
 
 ---
 

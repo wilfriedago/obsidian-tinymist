@@ -37,6 +37,16 @@ release turns them into its section and its GitHub release notes.
   a plugin to add a file type; the plugin renames it straight away. Clicking a
   link to a `.typ` file that does not exist yet now does the same. Requested in
   [#64](https://github.com/wilfriedago/obsidian-tinymist/issues/64).
+- **Tinymist explains when another plugin already opens `.typ` files.** Only
+  one plugin can open a file type, and Obsidian gives it to whichever loads
+  first. When that was another Typst plugin, Tinymist failed to load with
+  nothing but "Failed to load plugin". It now loads, and a notice says which
+  file types another plugin has and what to do: disable that plugin, or, for
+  `.yml`, `.yaml`, and `.toml`, turn off **Open YAML and TOML files**. The
+  same explanation stays in the settings until the conflict is gone, with a
+  **Try again** button for after you disable the other plugin. The notice
+  appears once, not on every settings change. Tracked in
+  [#31](https://github.com/wilfriedago/obsidian-tinymist/issues/31).
 
 ### Changed
 
