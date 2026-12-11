@@ -217,6 +217,47 @@
 	white-space: pre-wrap;
 }
 
+/* ---- Find and replace --------------------------------------------------- */
+
+/* The panel is built from the markup of a note's search bar
+   (`src/editor/search-panel.ts`), so Obsidian's stylesheet and the active
+   theme draw it. These rules only undo what CodeMirror's base theme adds
+   around it, and supply what a note gets from its own container.
+
+   Selectors are one class deeper than CodeMirror's `.ͼ2 .cm-…` rules, so they
+   win whichever stylesheet loads last. */
+
+.tinymist-editor .cm-editor {
+	/* CodeMirror paints its panel strip light or dark grey, with a border,
+	   from its own idea of the theme. A note's bar sits on the note itself. */
+	.cm-panels {
+		background-color: transparent;
+		color: var(--text-normal);
+		/* The editor sets its monospace font on everything inside it. */
+		font-family: var(--font-interface);
+	}
+
+	.cm-panels.cm-panels-top {
+		border-bottom: none;
+	}
+
+	/* Matches, as a note marks its current match: Obsidian's own
+	   `.obsidian-search-match-highlight`, a ring in the accent colour. That
+	   rule is scoped to Markdown editors, so it is restated here with the same
+	   variables. Like a note, only the current match is marked, or every
+	   match after Find all; CodeMirror's tint on the others is removed. */
+	.cm-searchMatch {
+		background-color: transparent;
+	}
+
+	.cm-searchMatch.cm-searchMatch-selected {
+		background-color: transparent;
+		border-radius: 2px;
+		box-shadow: 0 0 0 3px var(--text-accent);
+		mix-blend-mode: var(--highlight-mix-blend-mode);
+	}
+}
+
 /* Dark themes need a touch more opacity to register as a selection. */
 .theme-dark .tinymist-editor {
 	--tinymist-selection-alpha: 0.32;

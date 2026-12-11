@@ -376,8 +376,9 @@ Then [open an issue](https://github.com/wilfriedago/obsidian-tinymist/issues/new
 ## Known limitations
 
 - Desktop only.
-- Obsidian's find bar does not reach the Typst editor; CodeMirror's own search
-  panel (**Ctrl/Cmd+F**) is provided instead.
+- Obsidian's own find bar does not reach the Typst editor. **Ctrl/Cmd+F** opens
+  one built to look and work like it, with match case, regular expression, and
+  whole word options added.
 - Markdown features — backlinks, tags, the outline — do not apply to `.typ`.
 - Only one plugin can own the `.typ` extension. Do not enable another Typst
   editor plugin in the same vault.

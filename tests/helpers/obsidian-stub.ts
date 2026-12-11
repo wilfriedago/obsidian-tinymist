@@ -23,6 +23,10 @@ export function setIcon(element: { textContent: string | null }, icon: string): 
 	element.textContent = `[${icon}]`
 }
 
+export function setTooltip(element: { setAttribute(name: string, value: string): void }, tooltip: string): void {
+	element.setAttribute('aria-label', tooltip)
+}
+
 export function normalizePath(path: string): string {
 	return path
 		.replace(/\\/g, '/')

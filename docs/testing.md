@@ -30,6 +30,7 @@ touch the app.
 | `session.test.ts`            | Document identity, version counters, rename, and replay after a restart                                                               |
 | `preview-and-status.test.ts` | Task ids, preview lifecycle, status-bar wording, snippet and hover conversion                                                         |
 | `focus-preview.test.ts`      | Which preview **Focus preview** acts on, when it is hidden, and that the leaf is revealed before the frame takes focus                |
+| `search-query.test.ts`       | The find panel's query from its fields, incremental matching with wrap-around, the "3 / 12" count and its cap, hotkey labels          |
 
 ### Integration tests — `tests/integration`
 
@@ -133,7 +134,27 @@ Each line is pass/fail, with the acceptance criterion it comes from.
 - [ ] Undo after formatting restores the document in one step.
 - [ ] Selecting text is readable in dark mode, and tinted with the theme's accent colour in both modes.
 - [ ] Edits persist: switch tabs and back, then reopen the vault.
-- [ ] Ctrl/Cmd+F opens CodeMirror's search panel (Obsidian's own find bar does not reach this view — expected).
+
+_Find and replace_
+
+Open `basic.typ` beside a Markdown note, and compare each step with the note's
+own **Cmd/Ctrl+F**. Do it in the default light theme, the default dark theme,
+and one community theme (Minimal, or Catppuccin).
+
+- [ ] **Cmd/Ctrl+F** opens a search bar above the text that looks like the note's: same field, icons, spacing, and background, and no grey CodeMirror strip or native buttons.
+- [ ] With text selected, it opens with that text in the field, selected; with nothing selected, the field is empty.
+- [ ] Typing moves to the nearest match as you type, and the count reads `1 / N` like the note's.
+- [ ] The current match has the note's accent ring; the other matches are not tinted.
+- [ ] Enter and **F3** go to the next match, Shift+Enter and **Shift+F3** to the previous, and **Cmd/Ctrl+G** does too, from the field or from the text, without opening the graph.
+- [ ] The match case, regular expression, and whole word toggles change the matches and the count, look pressed when on, and say so to a screen reader.
+- [ ] **Cmd+Option+F** on macOS, **Ctrl+H** elsewhere, opens it with the replace row showing; **Cmd/Ctrl+F** hides the row again.
+- [ ] Enter in the replace field replaces the current match and moves on; with the field empty, it only moves on.
+- [ ] **Alt+Enter** selects every match; **Cmd/Ctrl+Alt+Enter** in the replace field replaces them all, and one Undo restores them.
+- [ ] Every button shows the note's tooltip, with its hotkey on a second line.
+- [ ] Tab reaches every field and button in order, each with a visible focus ring, and Enter or Space presses a focused button.
+- [ ] Escape, from the field or a button, closes the bar and puts the caret back in the text, on the last match.
+- [ ] With the bar open and the caret in the text, Escape still closes an open completion list first.
+- [ ] The same bar opens in `project/bibliography.bib`, `hayagriva/references.yml`, and `project/typst.toml`.
 
 _Linked files_ — in `links.typ`
 
