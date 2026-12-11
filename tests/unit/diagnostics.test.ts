@@ -1,6 +1,6 @@
 import { Text } from '@codemirror/state'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 
 import { toCodeMirrorDiagnostics } from '../../src/editor/diagnostics'
 import { offsetToPosition, positionToOffset, rangeToOffsets } from '../../src/editor/positions'
@@ -45,12 +45,11 @@ describe('position mapping', () => {
 })
 
 describe('toCodeMirrorDiagnostics', () => {
-	const at = (line: number, from: number, to: number, extra: Partial<Diagnostic> = {}) =>
-		({
-			range: { start: { line, character: from }, end: { line, character: to } },
-			message: 'unknown variable',
-			...extra
-		}) as Diagnostic
+	const at = (line: number, from: number, to: number, extra: Partial<Diagnostic> = {}): Diagnostic => ({
+		range: { start: { line, character: from }, end: { line, character: to } },
+		message: 'unknown variable',
+		...extra
+	})
 
 	it('maps severities', () => {
 		const mapped = toCodeMirrorDiagnostics(doc, [
@@ -75,7 +74,7 @@ describe('toCodeMirrorDiagnostics', () => {
 
 	it('does not widen past the end of the document', () => {
 		const end = { line: 2, character: 5 }
-		const [mapped] = toCodeMirrorDiagnostics(doc, [{ range: { start: end, end }, message: 'x' } as Diagnostic])
+		const [mapped] = toCodeMirrorDiagnostics(doc, [{ range: { start: end, end }, message: 'x' }])
 		expect(mapped?.to).toBe(doc.length)
 	})
 
@@ -104,7 +103,11 @@ describe('DiagnosticsStore', () => {
 		store.set('thesis/chapters/intro.typ', [error, error])
 		store.set('thesis/chapters/method.typ', [error, warning])
 		store.set('other/main.typ', [error])
-		expect(store.summarizeWhere((path) => path.startsWith('thesis/'))).toEqual({ errors: 3, warnings: 1, total: 4 })
+		expect(store.summarizeWhere((path) => path.startsWith('thesis/'))).toEqual({
+			errors: 3,
+			warnings: 1,
+			total: 4
+		})
 	})
 
 	it('treats an unknown document as clean', () => {

@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 
 import type { DesktopHost, SpawnedProcess, SpawnOptions } from '../../src/platform/desktop'
 import { LogSink, Logger } from '../../src/shared/logging'

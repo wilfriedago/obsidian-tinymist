@@ -28,22 +28,23 @@
   "type": "module",
   "main": "dist/main.js",
   "scripts": {
-    "build": "pnpm run typecheck && node esbuild.config.mjs production",
+    "build": "pnpm run typecheck && vp pack",
+    "check": "vp check",
     "check:codemirror": "node scripts/check-codemirror.mjs",
-    "dev": "node scripts/dev-vault.mjs && node esbuild.config.mjs",
+    "dev": "node scripts/dev-vault.mjs && vp pack --watch",
     "dev:check": "tsc -noEmit -skipLibCheck --watch --preserveWatchOutput",
     "dev:hot-reload": "node scripts/install-hot-reload.mjs",
     "dev:setup": "node scripts/dev-vault.mjs",
-    "fmt": "oxfmt --check",
-    "fmt:fix": "oxfmt --write",
-    "lint": "oxlint",
-    "lint:fix": "oxlint --fix",
+    "fmt": "vp fmt --check",
+    "fmt:fix": "vp fmt --write",
+    "lint": "vp lint",
+    "lint:fix": "vp lint --fix",
     "prepare": "simple-git-hooks",
-    "test": "vitest run",
-    "test:integration": "vitest run tests/integration",
-    "test:unit": "vitest run tests/unit",
-    "test:watch": "vitest",
-    "typecheck": "tsc -noEmit -skipLibCheck",
+    "test": "vp test run",
+    "test:integration": "vp test run tests/integration",
+    "test:unit": "vp test run tests/unit",
+    "test:watch": "vp test",
+    "typecheck": "vp check --no-fmt --no-lint",
     "validate:manifest": "node scripts/validate-manifest.mjs",
     "version": "node version-bump.mjs && git add manifest.json versions.json"
   },
@@ -63,15 +64,11 @@
     "@commitlint/config-conventional": "^21.3.0",
     "@lezer/highlight": "1.2.5",
     "@types/node": "^26.6.11",
-    "esbuild": "0.28.2",
     "eslint-plugin-obsidianmd": "0.6.0",
     "obsidian": "1.13.1",
-    "oxfmt": "0.82.0",
-    "oxlint": "1.97.0",
     "simple-git-hooks": "^2.14.0",
     "typescript": "^7.0.2",
-    "vite-plus": "1.10.0",
-    "vitest": "^5.1.2"
+    "vite-plus": "catalog:"
   },
   "simple-git-hooks": {
     "commit-msg": "pnpm exec commitlint --edit \"$1\"",
@@ -83,7 +80,7 @@
     ]
   },
   "engines": {
-    "node": ">=22.12"
+    "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
   },
   "packageManager": "pnpm@12.29.0"
 }

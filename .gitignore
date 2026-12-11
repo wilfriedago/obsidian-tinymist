@@ -30,3 +30,4 @@ test-vault/.obsidian/plugins/hot-reload/
 
 # macOS
 .DS_Store
+.vitest/

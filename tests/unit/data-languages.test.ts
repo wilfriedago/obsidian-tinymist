@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { type StreamParser, StringStream } from '@codemirror/language'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 
 import { bibtex, dataLanguageFor, tomlParser, yamlParser } from '../../src/editor/data-languages'
 
@@ -141,7 +141,7 @@ describe('colors in Obsidian', () => {
 	const samples: [string, StreamParser<unknown>, string][] = [
 		[
 			'bib',
-			bibtex as StreamParser<unknown>,
+			bibtex,
 			'% note\n@string{jan = "January"}\n@article(k,\n  title = {A {B}},\n  year = 1984,\n  month = jan # "1",\n)\n@comment{x}'
 		],
 		[

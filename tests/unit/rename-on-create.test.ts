@@ -1,5 +1,5 @@
 import { View, type App, type TFolder, type WorkspaceLeaf } from 'obsidian'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { DataFileEditorView } from '../../src/editor/data-file-editor-view'
 import type { SourceEditorHost } from '../../src/editor/source-editor-view'

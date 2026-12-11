@@ -1,11 +1,7 @@
 # pnpm blocks dependency install scripts unless they are allowed here.
-# esbuild needs its postinstall to place the platform-specific binary, so the
-# build cannot run without it. Declaring it keeps CI reproducible instead of
-# depending on an interactive `pnpm approve-builds`.
 # simple-git-hooks' postinstall is denied: the `prepare` script installs the
 # hooks instead, on every install rather than only the package's first.
 allowBuilds:
-  esbuild: true
   simple-git-hooks: false
 
 # Obsidian supplies CodeMirror at runtime and its `@codemirror/*` packages are
@@ -21,8 +17,16 @@ overrides:
   '@codemirror/view': 6.38.6
   '@codemirror/lint': 6.9.5
 
-# eslint-plugin-obsidianmd's tree (eslint-plugin-n, typescript-estree) asks for
-# minimatch 9 and 10, which have no fix for GHSA alerts 13 and 15: the first
-# patched release is 11.0.8. `pnpm lint`, which loads them, passes with 11.
-# Drop this once those packages accept minimatch 11 themselves.
+  # eslint-plugin-obsidianmd's tree (eslint-plugin-n, typescript-estree) asks for
+  # minimatch 9 and 10, which have no fix for GHSA alerts 13 and 15: the first
+  # patched release is 11.0.8. `pnpm lint`, which loads them, passes with 11.
+  # Drop this once those packages accept minimatch 11 themselves.
   'minimatch@>=7 <11.0.8': ^11.0.8
+  # Vite+ ships its own build of Vite; anything asking for `vite` gets it.
+  vite@*: 'catalog:'
+
+# The toolchain (format, lint, type check, test, build) is Vite+'s `vp`,
+# configured in vite.config.ts.
+catalog:
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
+  vite-plus: 1.10.0

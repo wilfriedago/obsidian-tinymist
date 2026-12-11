@@ -1,7 +1,7 @@
 import { SearchQuery } from '@codemirror/search'
 import { EditorSelection, EditorState } from '@codemirror/state'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 
 import {
 	buildSearchQuery,
@@ -20,8 +20,24 @@ function stateWith(doc: string, anchor = 0, head = anchor): EditorState {
 
 describe('buildSearchQuery', () => {
 	it('carries every field of the panel into the query', () => {
-		const query = buildSearchQuery({ search: 'a+', replace: 'b', caseSensitive: true, regexp: true, wholeWord: true })
-		expect(query.eq(new SearchQuery({ search: 'a+', replace: 'b', caseSensitive: true, regexp: true, wholeWord: true }))).toBe(true)
+		const query = buildSearchQuery({
+			search: 'a+',
+			replace: 'b',
+			caseSensitive: true,
+			regexp: true,
+			wholeWord: true
+		})
+		expect(
+			query.eq(
+				new SearchQuery({
+					search: 'a+',
+					replace: 'b',
+					caseSensitive: true,
+					regexp: true,
+					wholeWord: true
+				})
+			)
+		).toBe(true)
 	})
 
 	it('is invalid for an empty search or a broken regular expression', () => {
@@ -31,7 +47,13 @@ describe('buildSearchQuery', () => {
 	})
 
 	it('clears only the search text when the panel reopens empty', () => {
-		const query = buildSearchQuery({ search: 'old', replace: 'new', caseSensitive: true, regexp: false, wholeWord: true })
+		const query = buildSearchQuery({
+			search: 'old',
+			replace: 'new',
+			caseSensitive: true,
+			regexp: false,
+			wholeWord: true
+		})
 		const cleared = clearedSearchQuery(query)
 		expect(cleared.search).toBe('')
 		expect(cleared.replace).toBe('new')
@@ -82,17 +104,37 @@ describe('locateMatch', () => {
 	const query = buildSearchQuery({ ...fields, search: 'ab' })
 
 	it('counts every match and finds which one is selected', () => {
-		expect(locateMatch(stateWith('ab ab ab', 3, 5), query)).toEqual({ current: 2, total: 3, capped: false })
+		expect(locateMatch(stateWith('ab ab ab', 3, 5), query)).toEqual({
+			current: 2,
+			total: 3,
+			capped: false
+		})
 	})
 
 	it('reports no current match when the selection is not exactly on one', () => {
-		expect(locateMatch(stateWith('ab ab ab', 3, 4), query)).toEqual({ current: 0, total: 3, capped: false })
-		expect(locateMatch(stateWith('ab ab ab', 2), query)).toEqual({ current: 0, total: 3, capped: false })
+		expect(locateMatch(stateWith('ab ab ab', 3, 4), query)).toEqual({
+			current: 0,
+			total: 3,
+			capped: false
+		})
+		expect(locateMatch(stateWith('ab ab ab', 2), query)).toEqual({
+			current: 0,
+			total: 3,
+			capped: false
+		})
 	})
 
 	it('stops counting at the limit', () => {
-		expect(locateMatch(stateWith('ab ab ab ab'), query, 2)).toEqual({ current: 0, total: 2, capped: true })
-		expect(locateMatch(stateWith('ab ab'), query, 2)).toEqual({ current: 0, total: 2, capped: false })
+		expect(locateMatch(stateWith('ab ab ab ab'), query, 2)).toEqual({
+			current: 0,
+			total: 2,
+			capped: true
+		})
+		expect(locateMatch(stateWith('ab ab'), query, 2)).toEqual({
+			current: 0,
+			total: 2,
+			capped: false
+		})
 	})
 
 	it('counts nothing for an invalid query', () => {
