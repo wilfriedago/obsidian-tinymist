@@ -238,11 +238,37 @@ inside it never reach Obsidian, and Obsidian cannot scroll it from outside.
 That rules out the obvious implementation, and loosening the isolation to get
 it is not on the table.
 
-So the open question comes first: does Tinymist's preview frontend already
-handle these keys, or expose a way to scroll by page from the server side? If
-it does, this is a focus problem — making sure the frame has focus when the
-preview does. If it does not, the right place for it is upstream, where every
-editor gets it.
+What Tinymist's preview frontend does with keys, checked against 0.15.8 and
+0.15.14 in a cross-origin frame like the plugin's (details in
+[research.md](docs/architecture/research.md#the-preview-answers-keys-only-once-its-frame-has-focus)):
+
+- Once its frame has focus, it scrolls on `j`/`k` and `h`/`l`, and zooms on
+  Ctrl/Cmd `=`/`-`. The frame can be focused from outside, so **Typst: Focus
+  preview** does that. Doing it whenever the preview becomes active would be
+  simpler, but it would also stop Obsidian's hotkeys from working until the
+  reader clicks out, so it is left to the command.
+- Up/Down: since 0.15.14
+  ([tinymist#2727](https://github.com/Myriad-Dreamin/tinymist/pull/2727)) the
+  frontend leaves the arrow keys and Space to the browser in document mode,
+  instead of swallowing them. The browser scrolls only when the focus is
+  inside the document, though, as after a click. A frame focused from outside
+  has its focus on the page body, outside the scrolling container, so the
+  arrow keys still do nothing until the reader clicks. Nothing the host page
+  is allowed to do moves that focus: it cannot reach into the frame, and a
+  fragment-only navigation to the container did not help either.
+- Left/Right: in document mode nothing turns the page. From the server side,
+  `tinymist.scrollPreview` accepts `panelScrollByPosition`, which jumps to a
+  page. But the frontend never reports which page is showing, so "the next
+  page" cannot be worked out from outside.
+
+The rest is upstream:
+
+- For Up/Down without a click, the frontend could make its scrolling container
+  the keyboard target when its page gains focus (a `tabindex="-1"` on
+  `#typst-container-main`, focused on `window` focus), or scroll it on the
+  arrow keys as it does on `j`/`k`. Not proposed yet.
+- Left/Right page navigation in document mode is requested in
+  [tinymist#2044](https://github.com/Myriad-Dreamin/tinymist/issues/2044).
 
 ---
 

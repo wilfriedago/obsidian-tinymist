@@ -50,6 +50,23 @@ export function registerCommands(plugin: Plugin, runtime: TypstRuntime): void {
 		checkCallback: withActiveDocument((_view, vaultPath) => runtime.openPreview(vaultPath, 'here'))
 	})
 
+	// Keys pressed in the preview's frame never reach Obsidian, so moving the
+	// focus there is left to the reader rather than done on every tab switch.
+	plugin.addCommand({
+		id: 'focus-preview',
+		name: 'Focus preview',
+		checkCallback: (checking) => {
+			const preview = runtime.previewToFocus()
+			if (!preview) {
+				return false
+			}
+			if (!checking) {
+				void runtime.focusPreview(preview)
+			}
+			return true
+		}
+	})
+
 	plugin.addCommand({
 		id: 'export-pdf',
 		name: 'Export PDF',

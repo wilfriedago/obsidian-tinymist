@@ -761,6 +761,26 @@ export class TypstRuntime {
 		this.syncPinnedMain()
 	}
 
+	/**
+	 * The preview "Focus preview" acts on: the active one, or else the one
+	 * showing the document being edited (or its main document). `null` when neither has a rendered
+	 * document to focus.
+	 */
+	previewToFocus(): TypstPreviewView | null {
+		const active = this.app.workspace.getActiveViewOfType(TypstPreviewView)
+		const vaultPath = this.activeEditor()?.vaultPath
+		// A chapter's preview shows its main document, so look it up by that.
+		const preview = active ?? (vaultPath ? this.findPreviewFor(this.knownMainDocumentFor(vaultPath)) : null)
+		return preview?.hasFrame() ? preview : null
+	}
+
+	async focusPreview(preview: TypstPreviewView): Promise<void> {
+		// Revealed first: activating the leaf afterwards would take the focus
+		// back out of the frame.
+		await this.app.workspace.revealLeaf(preview.leaf)
+		preview.focusFrame()
+	}
+
 	async togglePreview(documentPath: VaultPath): Promise<void> {
 		const vaultPath = await this.mainDocumentFor(documentPath)
 		const existing = this.findPreviewFor(vaultPath)

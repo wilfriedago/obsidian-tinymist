@@ -29,6 +29,7 @@ touch the app.
 | `diagnostics.test.ts`        | LSP → CodeMirror position mapping, clamping stale positions, severity mapping, the diagnostics store                                  |
 | `session.test.ts`            | Document identity, version counters, rename, and replay after a restart                                                               |
 | `preview-and-status.test.ts` | Task ids, preview lifecycle, status-bar wording, snippet and hover conversion                                                         |
+| `focus-preview.test.ts`      | Which preview **Focus preview** acts on, when it is hidden, and that the leaf is revealed before the frame takes focus                |
 
 ### Integration tests — `tests/integration`
 
@@ -172,6 +173,12 @@ _Linked files_ — in `links.typ`
 - [ ] Two previews can hold different themes at once.
 - [ ] A preview's theme survives closing and reopening the vault.
 - [ ] Two `.typ` files can be previewed at once, each showing its own document.
+- [ ] From the editor, **Typst: Focus preview** activates the preview beside it, and `j`, `k`, `h`, and `l` then scroll it without a click.
+- [ ] Run from the preview tab itself, it does the same.
+- [ ] After it, a click outside the preview gives the focus back, and Obsidian's hotkeys work again.
+- [ ] In `basic.typ`, one Tab also leaves the preview. In `long.typ`, Tab first steps through its links.
+- [ ] With Tinymist 0.15.14 or later, after a click in `long.typ`'s preview, Up/Down, Space, and PageUp/PageDown scroll it.
+- [ ] The command is not offered when no preview is rendering, or when the preview shows a message instead of a document.
 
 _Following the active document_
 
