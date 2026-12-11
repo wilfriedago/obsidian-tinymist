@@ -44,6 +44,9 @@ release turns them into its section and its GitHub release notes.
   replaces, Alt+Enter selects every match, Ctrl/Cmd+Alt+Enter replaces them
   all, and Escape closes the bar and returns to the text. Replace opens with
   **Cmd+Option+F** on macOS and **Ctrl+H** elsewhere, as in a note.
+- **Selecting a word highlights its other occurrences more visibly.** Matches
+  are outlined and tinted, whole words only, and ignore one-character
+  selections. Dark themes also get a stronger selection to stay above them.
 
 ### Fixed
 
