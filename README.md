@@ -146,7 +146,9 @@ To start a document, right-click any folder in the file explorer and choose
 files get their own entry right beside it. As with a new note, the name is
 selected in the tab title so you can type over `Untitled` straight away — or,
 with the tab title bar hidden, asked for in a dialog. Any Typst file can be
-renamed from its tab title the same way.
+renamed from its tab title the same way. You can also type a name ending in
+`.typ` into the quick switcher and press Enter, as you would for `.canvas`;
+Obsidian creates it as Markdown and the plugin renames it to the name you typed.
 
 ### The status bar
 

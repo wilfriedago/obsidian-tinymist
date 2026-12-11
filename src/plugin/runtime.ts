@@ -37,7 +37,7 @@ import {
 import { compileStatusNames, describeCompileProblem, shouldPinMain } from './compile-target'
 import { BIBLATEX_EXTENSION, DATA_EXTENSIONS, HAYAGRIVA_EXTENSIONS, TYPST_EXTENSION } from './constants'
 import { openLinkedFile, type LinkedFilePlacement } from './linked-files'
-import { createFile, defaultNewFileFolder, isFolder } from './new-file'
+import { createFile, defaultNewFileFolder, isFolder, reopenOutsideMarkdown, restoreTypedExtension } from './new-file'
 import { StatusBarItem, type CompilePhase } from './status-bar'
 
 /**
@@ -87,6 +87,8 @@ export class TypstRuntime {
 	private clientSubscriptions: (() => void)[] = []
 	/** Extensions this plugin opens, as opposed to ones another plugin got first. */
 	private readonly claimedExtensions = new Set<string>()
+	/** Files created as Markdown and renamed to the extension typed for them. */
+	private readonly retypedFiles = new WeakSet<TFile>()
 
 	constructor(
 		private readonly app: App,
@@ -293,11 +295,28 @@ export class TypstRuntime {
 		// `active-leaf-change` covers switching tabs; `file-open` covers the
 		// same tab being pointed at another file, which does not change leaf.
 		this.plugin.registerEvent(
-			this.app.workspace.on('file-open', () => {
+			this.app.workspace.on('file-open', (file) => {
 				void this.syncFollowingPreviews()
 				this.syncPinnedMain()
+				// The tab Obsidian opens for a renamed file can finish loading
+				// after the rename did, too late for the reopen that follows it.
+				if (file && this.retypedFiles.has(file)) {
+					void reopenOutsideMarkdown(this.app, file)
+				}
 			})
 		)
+
+		// `create` also fires once for every file while the vault loads; the
+		// API's advice for skipping that is to register once the layout is ready.
+		this.app.workspace.onLayoutReady(() => {
+			this.plugin.registerEvent(
+				this.app.vault.on('create', (file) => {
+					if (file instanceof TFile) {
+						void this.onFileCreated(file)
+					}
+				})
+			)
+		})
 
 		// Obsidian's "New note" only ever makes Markdown, and its dropdown is
 		// not extensible, so this is the supported way to offer a Typst file
@@ -360,6 +379,17 @@ export class TypstRuntime {
 				}
 			})
 		)
+	}
+
+	/** Turns `paper.typ.md`, made by Obsidian's quick switcher, into `paper.typ`. */
+	private async onFileCreated(file: TFile): Promise<void> {
+		try {
+			if (await restoreTypedExtension(this.app, file, (extension) => this.ownsExtension(extension))) {
+				this.retypedFiles.add(file)
+			}
+		} catch (error) {
+			this.reportError(error)
+		}
 	}
 
 	/**

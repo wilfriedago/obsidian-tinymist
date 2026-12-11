@@ -29,6 +29,14 @@ release turns them into its section and its GitHub release notes.
   scroll once you have clicked in the preview. No key turns the page yet. A
   click outside the preview gives the focus back to Obsidian. Part of
   [#35](https://github.com/wilfriedago/obsidian-tinymist/issues/35).
+- **Create Typst files from the quick switcher.** Type a name ending in `.typ`
+  and press Enter, and you get a Typst file, open in the Typst editor, the way
+  `.canvas` and `.base` already work. `.bib`, `.yml`, `.yaml`, and `.toml` work
+  too, as long as the plugin opens that kind of file. Obsidian still creates
+  the file as `name.typ.md` first, because the quick switcher offers no way for
+  a plugin to add a file type; the plugin renames it straight away. Clicking a
+  link to a `.typ` file that does not exist yet now does the same. Requested in
+  [#64](https://github.com/wilfriedago/obsidian-tinymist/issues/64).
 
 ### Changed
 

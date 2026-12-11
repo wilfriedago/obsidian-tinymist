@@ -78,6 +78,7 @@ export class EditableFileView extends FileView {}
 export class TextFileView extends EditableFileView {
 	async onUnloadFile(): Promise<void> {}
 }
+export class MarkdownView extends TextFileView {}
 export class Plugin extends Component {}
 export class PluginSettingTab {}
 export class Setting {}

@@ -116,6 +116,9 @@ Each line is pass/fail, with the acceptance criterion it comes from.
 - [ ] The same menu offers **New BibLaTeX file**, which creates `Untitled.bib` and opens it in the data file editor.
 - [ ] **Typst: Create new BibLaTeX file** is offered in the command palette.
 - [ ] With another plugin that registers `.bib` enabled first, the plugin still loads, `.typ` still opens, and neither the menu entry nor the command is offered.
+- [ ] In the quick switcher, typing `draft.typ` and pressing Enter creates `draft.typ` (not `draft.typ.md`) and opens it in the Typst editor, not a Markdown one. `refs.bib`, `refs.yml`, and `typst.toml` do the same in the data file editor.
+- [ ] With **Open YAML and TOML files** off and Obsidian restarted, `refs.yml` typed in the quick switcher stays `refs.yml.md`, a Markdown note.
+- [ ] With `draft.typ` already in the vault, typing `draft.typ` in the quick switcher opens it rather than creating anything, and a Markdown note named `notes.typ.md` with content in it is never renamed, including when Obsidian restarts.
 
 **Editing**
 
