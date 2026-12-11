@@ -230,7 +230,7 @@ Reported in [#7](https://github.com/wilfriedago/obsidian-tinymist/issues/7).
   program really is Tinymist. This also fixes executable lookup on Windows,
   where the old code had to special-case `PATHEXT`.
 - **Runtime base64 calls.** `atob` is replaced by `Buffer.from(base64,
-'base64')`, which decodes in one pass instead of a per-character loop.
+  'base64')`, which decodes in one pass instead of a per-character loop.
 
 ### Changed
 
