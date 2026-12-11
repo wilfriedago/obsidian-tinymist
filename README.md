@@ -380,8 +380,9 @@ Then [open an issue](https://github.com/wilfriedago/obsidian-tinymist/issues/new
 
 - Desktop only.
 - Obsidian's own find bar does not reach the Typst editor. **Ctrl/Cmd+F** opens
-  one built to look and work like it, with match case, regular expression, and
-  whole word options added.
+  a floating find widget built from its classes, so your theme draws it, with
+  match case, whole word, and regular expression options and a toggle for
+  replace added.
 - Markdown features — backlinks and tags — do not apply to `.typ`. Obsidian's
   own Outline does not either; **Show document outline** opens a Typst outline
   in its place.

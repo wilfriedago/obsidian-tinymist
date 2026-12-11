@@ -39,25 +39,33 @@ import {
  * own. Only CodeMirror's search engine is kept: the query, the match
  * highlighting, and the next/previous/replace commands.
  *
- * The structure mirrors Obsidian 1.15.1:
+ * The class names are those of Obsidian 1.15.1's bar. The layout is a code
+ * editor's find widget, floating at the top right of the text:
  *
- *   div.document-search-container[.mod-replace-mode]
- *     div.document-search
- *       div.search-input-container.document-search-input
- *         input[type=text]
- *         div.document-search-count            "3 / 12"
- *       div.document-search-buttons             previous, next, find all
- *       div.clickable-icon.document-search-close-button
- *     div.document-replace                      shown in replace mode only
- *       input.document-replace-input
- *       div.document-replace-buttons            replace, replace all
+ *   div.document-search-container.tinymist-find-widget[.mod-replace-mode]
+ *     button.tinymist-find-replace-toggle        shows or hides replace
+ *     div.tinymist-find-rows                     a two-column grid
+ *       div.document-search
+ *         div.search-input-container.document-search-input
+ *           input[type=text]
+ *           div.document-search-buttons          match case, regexp, whole word
+ *         div.tinymist-find-actions
+ *           div.document-search-count            "3 / 12"
+ *           div.document-search-buttons          previous, next, find all
+ *           button.document-search-close-button
+ *       div.document-replace                     shown in replace mode only
+ *         input.document-replace-input
+ *         div.document-replace-buttons           replace, replace all
  *
- * Where it departs from that, deliberately:
+ * Where it departs from Obsidian's bar, deliberately:
  *
+ * - It floats over the text instead of taking a strip across the top, so
+ *   opening it does not push the text down.
+ * - Replace has a toggle of its own, as in a code editor. Obsidian's bar only
+ *   shows it from a hotkey, which nothing on screen tells you about.
  * - Match case, regular expression, and whole word have no place in
- *   Obsidian's bar, which only searches literally. They are icon toggles in
- *   one more `.document-search-buttons` group, the way Obsidian's global
- *   search presents its own match-case option.
+ *   Obsidian's bar, which only searches literally. They are icon toggles at
+ *   the end of the search field, as a code editor places them.
  * - The close control is a `<button>` rather than a `<div>`, so the keyboard
  *   reaches it, and both inputs carry an accessible name.
  * - Tab moves through every control in order. Obsidian's bar traps Tab to
@@ -121,6 +129,8 @@ const FIND_PREVIOUS: Hotkey = { modifiers: ['Shift'], key: 'F3' }
 const FIND_ALL: Hotkey = { modifiers: ['Alt'], key: 'Enter' }
 const REPLACE: Hotkey = { modifiers: [], key: 'Enter' }
 const REPLACE_ALL: Hotkey = { modifiers: ['Mod', 'Alt'], key: 'Enter' }
+/** Shown in the chevron's tooltip; the view registers it (`source-editor-view.ts`). */
+const TOGGLE_REPLACE: Hotkey = { modifiers: ['Mod', 'Alt'], key: 'F' }
 
 /** The keys the panel answers, as Obsidian's bar registers them. */
 const PANEL_KEYS: readonly Hotkey[] = [
@@ -144,6 +154,7 @@ class ObsidianSearchPanel implements Panel {
 	private readonly replaceInput: HTMLInputElement
 	private readonly countEl: HTMLElement
 	private readonly toggles: Record<Toggle, HTMLButtonElement>
+	private readonly replaceToggle: HTMLButtonElement
 	private readonly keyHandlers: KeymapEventHandler[]
 
 	constructor(
@@ -154,34 +165,47 @@ class ObsidianSearchPanel implements Panel {
 
 		// Obsidian's global `createDiv` builds against the active document, so
 		// the panel is correct in a popout window too.
-		this.dom = createDiv({ cls: 'document-search-container' })
+		this.dom = createDiv({ cls: 'document-search-container tinymist-find-widget' })
 
-		const searchRow = this.dom.createDiv({ cls: 'document-search' })
+		this.replaceToggle = this.iconButton(
+			this.dom,
+			'lucide-chevron-right',
+			'Toggle replace',
+			TOGGLE_REPLACE,
+			() => this.toggleReplace(),
+			'tinymist-find-replace-toggle'
+		)
+		this.replaceToggle.setAttribute('aria-expanded', 'false')
+		this.replaceToggle.toggle(!view.state.readOnly)
+
+		const rows = this.dom.createDiv({ cls: 'tinymist-find-rows' })
+		const searchRow = rows.createDiv({ cls: 'document-search' })
 		const field = searchRow.createDiv({ cls: 'search-input-container document-search-input' })
 		this.searchInput = field.createEl('input', {
 			type: 'text',
-			attr: { placeholder: 'Find...', 'aria-label': 'Find', 'main-field': 'true', spellcheck: 'false' }
+			attr: { placeholder: 'Find', 'aria-label': 'Find', 'main-field': 'true', spellcheck: 'false' }
 		})
-		this.countEl = field.createDiv({ cls: 'document-search-count' })
 
-		const options = searchRow.createDiv({ cls: 'document-search-buttons tinymist-search-options' })
+		const options = field.createDiv({ cls: 'document-search-buttons tinymist-search-options' })
 		this.toggles = {
 			caseSensitive: this.toggleButton(options, 'caseSensitive', 'uppercase-lowercase-a', 'Match case'),
-			regexp: this.toggleButton(options, 'regexp', 'lucide-regex', 'Use regular expression'),
-			wholeWord: this.toggleButton(options, 'wholeWord', 'lucide-whole-word', 'Match whole word')
+			wholeWord: this.toggleButton(options, 'wholeWord', 'lucide-whole-word', 'Match whole word'),
+			regexp: this.toggleButton(options, 'regexp', 'lucide-regex', 'Use regular expression')
 		}
 
-		const navigation = searchRow.createDiv({ cls: 'document-search-buttons' })
+		const actions = searchRow.createDiv({ cls: 'tinymist-find-actions' })
+		this.countEl = actions.createDiv({ cls: 'document-search-count' })
+		const navigation = actions.createDiv({ cls: 'document-search-buttons' })
 		this.iconButton(navigation, 'lucide-arrow-up', 'Previous', FIND_PREVIOUS, () => findPrevious(view))
 		this.iconButton(navigation, 'lucide-arrow-down', 'Next', FIND_NEXT, () => findNext(view))
 		this.iconButton(navigation, 'lucide-text-select', 'Find all', FIND_ALL, () => selectMatches(view))
-		this.iconButton(searchRow, 'lucide-x', 'Exit search', null, () => closeSearchPanel(view), 'document-search-close-button')
+		this.iconButton(actions, 'lucide-x', 'Exit search', null, () => closeSearchPanel(view), 'document-search-close-button')
 
-		const replaceRow = this.dom.createDiv({ cls: 'document-replace' })
+		const replaceRow = rows.createDiv({ cls: 'document-replace' })
 		this.replaceInput = replaceRow.createEl('input', {
 			type: 'text',
 			cls: 'document-replace-input',
-			attr: { placeholder: 'Replace...', 'aria-label': 'Replace', spellcheck: 'false' }
+			attr: { placeholder: 'Replace', 'aria-label': 'Replace', spellcheck: 'false' }
 		})
 		const replaceButtons = replaceRow.createDiv({ cls: 'document-replace-buttons' })
 		this.iconButton(replaceButtons, 'lucide-replace', 'Replace', REPLACE, () => replaceNext(view))
@@ -225,9 +249,13 @@ class ObsidianSearchPanel implements Panel {
 					queryChanged = true
 					if (!effect.value.eq(this.query)) this.setQuery(effect.value)
 				} else if (effect.is(showReplace)) {
-					this.dom.toggleClass('mod-replace-mode', effect.value)
+					this.setReplaceShown(effect.value)
 				}
 			}
+		}
+		if (update.startState.readOnly !== update.state.readOnly) {
+			this.replaceToggle.toggle(!update.state.readOnly)
+			if (update.state.readOnly) this.setReplaceShown(false)
 		}
 		if (queryChanged || update.docChanged || update.selectionSet) this.refreshCount()
 	}
@@ -259,6 +287,25 @@ class ObsidianSearchPanel implements Panel {
 			run()
 		})
 		return button
+	}
+
+	private get replaceShown(): boolean {
+		return this.dom.hasClass('mod-replace-mode')
+	}
+
+	private setReplaceShown(shown: boolean): void {
+		this.dom.toggleClass('mod-replace-mode', shown)
+		this.replaceToggle.setAttribute('aria-expanded', String(shown))
+		setIcon(this.replaceToggle, shown ? 'lucide-chevron-down' : 'lucide-chevron-right')
+		// The replace field is about to disappear: keep the focus in the panel.
+		if (!shown && this.dom.ownerDocument.activeElement === this.replaceInput) this.searchInput.focus()
+	}
+
+	/** The chevron: shows or hides the replace row, and focuses the row it opens. */
+	private toggleReplace(): void {
+		const show = !this.replaceShown && !this.view.state.readOnly
+		this.view.dispatch({ effects: showReplace.of(show) })
+		;(show ? this.replaceInput : this.searchInput).focus()
 	}
 
 	private toggleButton(parent: HTMLElement, option: Toggle, icon: string, label: string): HTMLButtonElement {
@@ -317,8 +364,9 @@ class ObsidianSearchPanel implements Panel {
 	private refreshCount(): void {
 		const text = this.searchInput.value
 		const position = locateMatch(this.view.state, this.query)
-		this.countEl.toggle(text !== '')
-		this.countEl.setText(matchCountText(position))
+		// As in a code editor, an empty field reads "No results" too, so the
+		// counter's place never looks empty.
+		this.countEl.setText(position.total === 0 ? 'No results' : matchCountText(position))
 		// The class Obsidian's bar sets. Whether it shows is up to the theme:
 		// Obsidian's own stylesheet tints only the replace field with it.
 		this.searchInput.toggleClass('mod-no-match', text !== '' && position.total === 0)
@@ -355,7 +403,7 @@ class ObsidianSearchPanel implements Panel {
 				// Enter on a focused button presses it; in the text, it is a newline.
 				if (!inField) return false
 				if (mod && event.altKey) {
-					if (this.dom.hasClass('mod-replace-mode')) replaceAll(this.view)
+					if (this.replaceShown) replaceAll(this.view)
 				} else if (event.altKey) {
 					selectMatches(this.view)
 				} else if (event.shiftKey) {
