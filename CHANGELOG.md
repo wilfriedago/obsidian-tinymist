@@ -22,6 +22,13 @@ release turns them into its section and its GitHub release notes.
   cursor. Tinymist resolves the paths, so they follow Typst's own rules.
   Requested in
   [#34](https://github.com/wilfriedago/obsidian-tinymist/issues/34).
+- **Read the preview from the keyboard.** **Typst: Focus preview** moves the
+  focus into the preview, from the preview itself or from the editor beside
+  it. There, `j`/`k` and `h`/`l` scroll and Ctrl/Cmd `=`/`-` zoom. With
+  Tinymist 0.15.14 or later, the arrow keys, Space, PageUp, and PageDown also
+  scroll once you have clicked in the preview. No key turns the page yet. A
+  click outside the preview gives the focus back to Obsidian. Part of
+  [#35](https://github.com/wilfriedago/obsidian-tinymist/issues/35).
 
 ### Fixed
 

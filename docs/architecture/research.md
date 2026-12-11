@@ -232,23 +232,36 @@ The `sessionStorage` use is the reason the preview iframe carries **no**
 
 ### The preview answers keys only once its frame has focus
 
-Checked against 0.15.8, with the preview in a cross-origin iframe driven by
-headless Chrome over the DevTools protocol:
+Checked against 0.15.8, then again against 0.15.14, with the preview in a
+cross-site iframe (host on `localhost`, preview on `127.0.0.1`, so the frame is
+out of process as in Obsidian) driven by headless Chromium over the DevTools
+protocol, on `test-vault/long.typ`:
 
 - The host page can focus the frame with `iframe.focus()`. Until it, or a click,
-  does, keys pressed in Obsidian never reach the frame.
+  does, keys pressed in Obsidian never reach the frame. After it, the frame's
+  `document.activeElement` is its `<body>`.
 - With the frame focused, `j`/`k` scroll the container 50 px, `h`/`l` 500 px,
-  and Ctrl/Cmd `=`/`-` zoom (`tools/typst-preview-frontend/src/ws.ts`).
-- The arrow keys and Space are `preventDefault()`ed in every mode, and act only
-  in slide mode, so in document mode they do nothing at all.
-- PageUp, PageDown, Home, and End are left to the browser, which sends them to
-  the last-clicked scroller. They scroll after a click, but not after a
-  programmatic focus.
-- Tab from the focused frame moves first onto the frame's own scroll
-  container, then out to the host page.
-- `tinymist.scrollPreview` with `panelScrollByPosition` can jump to a page, but
-  nothing reports the page in view, so relative movement is not possible from
-  the editor.
+  and Ctrl/Cmd `=`/`-` zoom (`tools/typst-preview-frontend/src/ws.ts`). `t`
+  toggles the frame's own colour inversion, and `?` shows its help.
+- Up to 0.15.12, the arrow keys and Space are `preventDefault()`ed in every
+  mode, and act only in slide mode, so in document mode they do nothing at all.
+  0.15.14 includes [tinymist#2727](https://github.com/Myriad-Dreamin/tinymist/pull/2727),
+  which leaves them to the browser outside slide mode.
+- The browser scrolls on the arrow keys, Space, PageUp, PageDown, Home, and End
+  only when the focus is inside the scrolling container
+  (`#typst-container-main`), or after a click in it. After `iframe.focus()`
+  alone, on 0.15.14, ArrowDown, PageDown, Space, and End moved nothing, while
+  `j` scrolled 50 px.
+- A fragment-only navigation of the frame to `#typst-container-main`, which the
+  host page is allowed to do without reloading it, does not change that.
+- Tab from the focused frame steps through every link in the document before
+  leaving for the host page: seven presses in `long.typ`, which has six links,
+  one in `basic.typ`, which has none. Focusing a link scrolls the preview to it,
+  so the reader loses their place. Once a link has focus, the arrow keys scroll.
+- The frontend sends the server only `current`, `src-point`, `srclocation`,
+  and `outline-sync`; nothing reports the scroll position or the page in view.
+  `tinymist.scrollPreview` with `panelScrollByPosition` can jump to a page, but
+  relative movement is not possible from the editor.
 
 ### Project root resolution
 

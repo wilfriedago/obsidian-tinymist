@@ -118,16 +118,19 @@ year. If maintenance moves to someone else, this section will name them.
 
 ## Known limitations
 
-- **The arrow keys do not scroll the preview, and the preview cannot be
-  scrolled from outside.** The rendered document is in an isolated frame that
-  Obsidian cannot reach, and in it the arrow keys and Space do nothing. Run
-  **Typst: Focus preview** to use the keys the preview does answer: `j` and
-  `k` scroll a little, `h` and `l` scroll further, and Ctrl/Cmd `=` and `-`
-  zoom. PageUp, PageDown, Home, and End work only after you click in the
-  preview. While the preview has focus, Obsidian's hotkeys do not reach
-  Obsidian: press Tab, once or twice, or click outside the preview to leave it.
-  Moving the caret in the editor also scrolls the preview, when **Sync with the
-  editor** is on. Arrow keys and page-by-page movement are on the
+- **The arrow keys scroll the preview only after a click in it, and no key
+  turns the page.** The rendered document is in an isolated frame that
+  Obsidian cannot reach or scroll. Run **Typst: Focus preview** to use the
+  keys the preview answers without a click: `j` and `k` scroll a little, `h`
+  and `l` scroll further, and Ctrl/Cmd `=` and `-` zoom. With Tinymist 0.15.14
+  or later, the arrow keys, Space, PageUp, PageDown, Home, and End scroll once
+  you have clicked in the preview. Before 0.15.14, the arrow keys and Space do
+  nothing there. While the preview has focus, Obsidian's hotkeys do not reach
+  Obsidian. Click outside the preview to leave it. Tab leaves it too, but only
+  after stepping through every link in the document, and focusing a link
+  scrolls the preview to it. Moving the caret in the editor also scrolls the
+  preview, when **Sync with the editor** is on. Arrow keys without a click,
+  and page-by-page movement, are on the
   [roadmap](ROADMAP.md#keyboard-navigation-in-the-preview).
 - **A screen reader may not be able to read the rendered preview.** The frame
   is named after its document, but the pages inside it are drawn by Tinymist
