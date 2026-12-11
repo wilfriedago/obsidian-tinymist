@@ -168,6 +168,7 @@ _Linked files_ — in `links.typ`
 - [ ] In dark mode the page follows the theme.
 - [ ] The preview toolbar floats over the top-right of the page and dims when the pointer is elsewhere.
 - [ ] The theme button steps follow-the-app → light → dark → follow-the-app, and the page changes each time.
+- [ ] In `long.typ`, scrolled to page 8, each step of the theme button recolours the pages and leaves the preview on page 8.
 - [ ] Two previews can hold different themes at once.
 - [ ] A preview's theme survives closing and reopening the vault.
 - [ ] Two `.typ` files can be previewed at once, each showing its own document.
