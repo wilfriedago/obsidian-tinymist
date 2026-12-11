@@ -14,6 +14,7 @@ at a real vault during development.
 | `imports.typ` + `imports/shared.typ` | Multi-file resolution without a `typst.toml`.                                                                                                  |
 | `links.typ`                          | A path of every kind that Mod-click opens: an import, an include, an image, and data read with `read()` and `yaml()`.                          |
 | `project/`                           | A real project: `typst.toml`, template, bibliography, and an image asset. Exercises per-project root detection.                                |
+| `project/chapters/background.typ`    | A chapter `main.typ` includes. It cites the bibliography and a label in `main.typ`, so it compiles only through the entry point.               |
 | `hayagriva/`                         | A document citing a Hayagriva `.yml` bibliography, for the YAML editor.                                                                        |
 | `pdf/existing.pdf`                   | A PDF that predates the plugin. Opening it must use Obsidian's native PDF viewer.                                                              |
 
