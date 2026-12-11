@@ -36,6 +36,7 @@ import {
 } from '../typst/tinymist/protocol'
 import { compileStatusNames, describeCompileProblem, shouldPinMain } from './compile-target'
 import { BIBLATEX_EXTENSION, DATA_EXTENSIONS, HAYAGRIVA_EXTENSIONS, TYPST_EXTENSION } from './constants'
+import { ExtensionClaims, describeConflicts } from './extension-claims'
 import { openLinkedFile, type LinkedFilePlacement } from './linked-files'
 import { createFile, defaultNewFileFolder, isFolder, reopenOutsideMarkdown, restoreTypedExtension } from './new-file'
 import { StatusBarItem, type CompilePhase } from './status-bar'
@@ -86,7 +87,9 @@ export class TypstRuntime {
 	/** Disposers for notification subscriptions bound to the current client. */
 	private clientSubscriptions: (() => void)[] = []
 	/** Extensions this plugin opens, as opposed to ones another plugin got first. */
-	private readonly claimedExtensions = new Set<string>()
+	private readonly extensions: ExtensionClaims
+	/** Conflicts found since the last notice, so one notice covers all of them. */
+	private unannouncedConflicts: string[] = []
 	/** Files created as Markdown and renamed to the extension typed for them. */
 	private readonly retypedFiles = new WeakSet<TFile>()
 
@@ -95,6 +98,9 @@ export class TypstRuntime {
 		private readonly plugin: Plugin
 	) {
 		this.logger = new Logger(this.logSink, 'plugin')
+		this.extensions = new ExtensionClaims((extensions, viewType) => {
+			this.plugin.registerExtensions(extensions, viewType)
+		})
 	}
 
 	/* ---------------------------------------------------------------------- */
@@ -121,6 +127,7 @@ export class TypstRuntime {
 
 		this.registerViews()
 		this.registerWorkspaceEvents()
+		this.announceConflicts()
 
 		this.diagnostics.onChange((vaultPath) => {
 			this.forEachSourceView((view) => {
@@ -241,46 +248,70 @@ export class TypstRuntime {
 
 		// Obsidian's own PDF view keeps `.pdf`, so an exported PDF opens exactly
 		// like any other PDF in the vault.
-		this.plugin.registerExtensions([TYPST_EXTENSION], TYPST_EDITOR_VIEW_TYPE)
-		this.claimedExtensions.add(TYPST_EXTENSION)
+		this.claimExtension(TYPST_EXTENSION, TYPST_EDITOR_VIEW_TYPE)
 		this.claimExtension(BIBLATEX_EXTENSION, DATA_FILE_EDITOR_VIEW_TYPE)
 		if (this.settings.openDataFiles) {
 			this.claimDataFiles()
 		}
 	}
 
-	/** Claims each data extension on its own, so losing one keeps the others. */
 	private claimDataFiles(): void {
 		for (const extension of DATA_EXTENSIONS) {
-			if (!this.ownsExtension(extension)) {
-				this.claimExtension(extension, DATA_FILE_EDITOR_VIEW_TYPE)
-			}
+			this.claimExtension(extension, DATA_FILE_EDITOR_VIEW_TYPE)
 		}
 	}
 
 	/**
 	 * Claims an extension that another plugin may already have.
 	 *
-	 * `.typ` is this plugin's reason to exist and is claimed unguarded. A
-	 * bibliography is not: a citation plugin may already open `.bib` files, and
-	 * Obsidian throws on a second claim, which would otherwise abort loading the
-	 * whole plugin over a secondary feature.
+	 * Every claim is guarded, `.typ` included. Obsidian throws on a second
+	 * claim, and an unguarded `.typ` claim used to abort loading the whole
+	 * plugin with nothing but "Failed to load plugin" to show for it. Losing
+	 * an extension now costs only that extension, and the user is told which.
 	 */
 	private claimExtension(extension: string, viewType: string): void {
-		try {
-			this.plugin.registerExtensions([extension], viewType)
-			this.claimedExtensions.add(extension)
-		} catch (error) {
-			this.logger.warn(
-				`Another plugin already opens .${extension} files; leaving them to it`,
-				error instanceof Error ? error.message : String(error)
-			)
+		const { outcome, reason } = this.extensions.claim(extension, viewType)
+		if (outcome === 'contested') {
+			this.logger.warn(`Another plugin already opens .${extension} files; leaving them to it`, reason)
+			this.unannouncedConflicts.push(extension)
+		}
+	}
+
+	/** One notice for every conflict found since the last one, and none when there is none. */
+	private announceConflicts(): void {
+		const paragraphs = describeConflicts(this.unannouncedConflicts)
+		this.unannouncedConflicts = []
+		if (paragraphs.length > 0) {
+			new Notice(paragraphs.join('\n\n'), 20_000)
 		}
 	}
 
 	/** True when files with this extension open in one of this plugin's editors. */
 	ownsExtension(extension: string): boolean {
-		return this.claimedExtensions.has(extension)
+		return this.extensions.owns(extension)
+	}
+
+	/** Extensions this plugin wants that another plugin opens instead. */
+	getContestedExtensions(): string[] {
+		return this.extensions.contestedExtensions()
+	}
+
+	/**
+	 * Asks for each contested extension again, once the user has disabled the
+	 * plugin that held it. Obsidian drops a plugin's extensions when it is
+	 * disabled, so this needs no restart. A conflict that remains is not
+	 * announced again: the settings row this is called from still shows it.
+	 */
+	retryContestedExtensions(): void {
+		// Set only once the views are registered, i.e. on a platform the
+		// plugin can serve at all.
+		if (!this.session) {
+			return
+		}
+		for (const extension of this.extensions.contestedExtensions()) {
+			this.claimExtension(extension, extension === TYPST_EXTENSION ? TYPST_EDITOR_VIEW_TYPE : DATA_FILE_EDITOR_VIEW_TYPE)
+		}
+		this.unannouncedConflicts = []
 	}
 
 	private registerWorkspaceEvents(): void {
@@ -1145,7 +1176,14 @@ export class TypstRuntime {
 		// the setting's description says. `session` is set only once the views
 		// are registered, i.e. on a platform the plugin can serve at all.
 		if (this.settings.openDataFiles && this.session) {
+			// Runs on every settings change, which retries a contested data
+			// extension each time; only a newly found conflict is announced.
 			this.claimDataFiles()
+			this.announceConflicts()
+		} else if (!this.settings.openDataFiles) {
+			// The user has chosen to leave these to the other plugin, so the
+			// conflict is no longer one. Turning it back on announces it again.
+			this.extensions.forget(DATA_EXTENSIONS)
 		}
 
 		// Tinymist reads most of this at initialize time, so a restart is the

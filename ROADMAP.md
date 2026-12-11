@@ -124,13 +124,6 @@ an obscure way.
 
 Tracked as [R2](docs/risks.md#r2-tinymists-command-surface-is-not-a-stable-public-api).
 
-### Tell the user when another plugin owns `.typ`
-
-Only one plugin can register a file extension. When two do, the result today is
-confusing rather than explained. The plugin should notice and say so plainly.
-
-Tracked as [R3](docs/risks.md#r3-only-one-plugin-can-own-typ).
-
 ---
 
 ## Considering

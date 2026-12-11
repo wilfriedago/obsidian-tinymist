@@ -1,5 +1,6 @@
 import { PluginSettingTab, type App, type Plugin, type SettingDefinition, type SettingDefinitionItem } from 'obsidian'
 
+import { describeConflicts } from '../plugin/extension-claims'
 import { LOG_LEVELS } from '../shared/logging'
 import { isSettingKey, type TypstSettings } from './settings'
 
@@ -35,6 +36,10 @@ export interface SettingsTabHost {
 	getDetectedTypstVersion(): string | null
 	/** Where the executable was found, for the status line. */
 	describeExecutable(): string
+	/** File extensions this plugin wants that another plugin opens instead. */
+	getContestedExtensions(): string[]
+	/** Claims the contested extensions again, after the other plugin is disabled. */
+	retryContestedExtensions(): void
 }
 
 export class TypstSettingTab extends PluginSettingTab {
@@ -108,8 +113,39 @@ export class TypstSettingTab extends PluginSettingTab {
 						this.update()
 					})
 				}
-			}
+			},
+			this.conflictDefinition()
 		]
+	}
+
+	/**
+	 * Shown only while another plugin holds a file type this one wants. The
+	 * startup notice disappears after a few seconds; this stays until the
+	 * conflict is resolved, so the explanation is still there when the user
+	 * comes looking for why `.typ` files open somewhere else.
+	 */
+	private conflictDefinition(): SettingDefinition {
+		const contested = this.host.getContestedExtensions()
+		const paragraphs = describeConflicts(contested)
+
+		return {
+			name: 'File type conflict',
+			desc: createFragment((fragment) => {
+				for (const paragraph of paragraphs) {
+					fragment.createDiv({ text: paragraph })
+				}
+			}),
+			aliases: ['conflict', 'another plugin', 'extension', ...contested],
+			visible: () => this.host.getContestedExtensions().length > 0,
+			render: (setting) => {
+				setting.addButton((button) =>
+					button.setButtonText('Try again').onClick(() => {
+						this.host.retryContestedExtensions()
+						this.update()
+					})
+				)
+			}
+		}
 	}
 
 	private projectGroup(): SettingDefinitionItem {

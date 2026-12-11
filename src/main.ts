@@ -30,7 +30,9 @@ export default class TinymistPlugin extends Plugin {
 				describeServerState: () => runtime.describeServerState(),
 				getDetectedVersion: () => runtime.getDetectedVersion(),
 				getDetectedTypstVersion: () => runtime.getDetectedTypstVersion(),
-				describeExecutable: () => runtime.describeExecutable()
+				describeExecutable: () => runtime.describeExecutable(),
+				getContestedExtensions: () => runtime.getContestedExtensions(),
+				retryContestedExtensions: () => runtime.retryContestedExtensions()
 			})
 		)
 	}
