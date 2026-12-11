@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 
 import { LogSink, Logger } from '../../src/shared/logging'
 import { DocumentSession, languageIdFor } from '../../src/typst/documents/session'
@@ -10,7 +10,7 @@ function setup() {
 	const transport: ClientTransport = {
 		send: (message) => {
 			if (!('id' in message)) {
-				sent.push(message as NotificationMessage)
+				sent.push(message)
 			}
 		}
 	}
@@ -126,7 +126,11 @@ describe('DocumentSession across a restart', () => {
 		sink.setLevel('silent')
 		const replayed: NotificationMessage[] = []
 		const fresh = new TinymistClient(
-			{ send: (m) => void (!('id' in m) && replayed.push(m as NotificationMessage)) },
+			{
+				send: (m) => {
+					if (!('id' in m)) replayed.push(m)
+				}
+			},
 			new Logger(sink, 'test')
 		)
 

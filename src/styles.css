@@ -4,12 +4,14 @@
 
 /* ---- Typst editor ------------------------------------------------------- */
 
-.tinymist-editor-container {
+/* As specific as Obsidian's `.workspace-leaf-content .view-content`, plus
+   one class, so its padding gives way without `!important`. */
+.workspace-leaf-content .view-content.tinymist-editor-container {
 	display: flex;
 	flex-direction: column;
 	height: 100%;
 	overflow: hidden;
-	padding: 0 var(--size-4-2) !important;
+	padding: 0 var(--size-4-2);
 }
 
 .tinymist-editor {
@@ -250,8 +252,9 @@
 	   CodeMirror inserts stays full width so the widget can sit at its end,
 	   but lets clicks through to the text around the widget. CodeMirror
 	   still counts the widget's height as a scroll margin, so the match it
-	   scrolls to is not hidden underneath. */
-	.cm-panels.cm-panels-top:has(> .tinymist-find-widget) {
+	   scrolls to is not hidden underneath. The widget marks the strip with
+	   `tinymist-find-panels` when it mounts (`search-panel.ts`). */
+	.cm-panels.cm-panels-top.tinymist-find-panels {
 		position: absolute;
 		display: flex;
 		justify-content: flex-end;
@@ -291,9 +294,17 @@
 		min-width: 0;
 	}
 
+	/* Each row spans both columns and lays its children out on the shared
+	   grid's tracks. */
 	.tinymist-find-widget .document-search,
 	.tinymist-find-widget.mod-replace-mode .document-replace {
-		display: contents;
+		display: grid;
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
+		gap: 0 var(--size-4-2);
+		margin: 0;
+		max-width: none;
+		padding: 0;
 	}
 
 	.tinymist-find-widget .document-search-input,

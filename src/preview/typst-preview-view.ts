@@ -52,7 +52,7 @@ export type PreviewViewState = {
  * been deferred and is not constructed yet.
  */
 export function shouldRetargetPreview(state: PreviewViewState | undefined, activePath: VaultPath, pinnedByDefault: boolean): boolean {
-	if ((state?.pinned ?? pinnedByDefault) === true) {
+	if (state?.pinned ?? pinnedByDefault) {
 		return false
 	}
 	return (state?.vaultPath ?? null) !== activePath

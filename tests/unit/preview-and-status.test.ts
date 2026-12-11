@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 
 import { hoverText, prepareHover, stripSnippetPlaceholders } from '../../src/editor/language-features'
 import { describeWordCount, presentStatus } from '../../src/plugin/status-bar'
@@ -16,7 +16,7 @@ function scriptedClient(responses: Record<string, unknown>, commands: string[] =
 			if (!('id' in message) || !('method' in message)) {
 				return
 			}
-			const request = message as RequestMessage
+			const request = message
 			requests.push(request)
 			const command = (request.params as { command: string }).command
 			queueMicrotask(() =>
@@ -286,7 +286,9 @@ describe('PreviewController', () => {
 		expect(c.primarySession()).toBeNull()
 		const { client } = scriptedClient({ [TINYMIST_COMMAND.startPreview]: startResult })
 		await c.start(client, 'a.typ', '/v/a.typ', options)
-		const other = scriptedClient({ [TINYMIST_COMMAND.startPreview]: { ...startResult, isPrimary: false } })
+		const other = scriptedClient({
+			[TINYMIST_COMMAND.startPreview]: { ...startResult, isPrimary: false }
+		})
 		await c.start(other.client, 'b.typ', '/v/b.typ', options)
 		expect(c.primarySession()?.vaultPath).toBe('a.typ')
 		await c.stop(client, 'a.typ')
@@ -317,7 +319,9 @@ describe('PreviewController', () => {
 		const c = controller()
 		const { client } = scriptedClient({ [TINYMIST_COMMAND.startPreview]: startResult })
 		await c.start(client, 'a.typ', '/v/a.typ', options)
-		const other = scriptedClient({ [TINYMIST_COMMAND.startPreview]: { ...startResult, isPrimary: false } })
+		const other = scriptedClient({
+			[TINYMIST_COMMAND.startPreview]: { ...startResult, isPrimary: false }
+		})
 		const starting = c.start(other.client, 'b.typ', '/v/b.typ', options)
 		await c.stop(client, 'a.typ')
 		expect(c.holdsCompiler()).toBe(false)
@@ -326,14 +330,21 @@ describe('PreviewController', () => {
 	})
 
 	it('scrolls the previewed document to a position in the file the caret is in', async () => {
-		const { client, requests } = scriptedClient({ [TINYMIST_COMMAND.startPreview]: startResult })
+		const { client, requests } = scriptedClient({
+			[TINYMIST_COMMAND.startPreview]: startResult
+		})
 		const c = controller()
 		await c.start(client, 'thesis/main.typ', '/v/thesis/main.typ', options)
 		await c.scrollToSource(client, 'thesis/main.typ', '/v/thesis/chapters/intro.typ', 3, 1)
 		const scroll = requests.find((request) => isCommand(request, TINYMIST_COMMAND.scrollPreview))
 		expect((scroll?.params as { arguments: unknown[] } | undefined)?.arguments).toEqual([
 			taskIdFor('thesis/main.typ'),
-			{ event: 'panelScrollTo', filepath: '/v/thesis/chapters/intro.typ', line: 3, character: 1 }
+			{
+				event: 'panelScrollTo',
+				filepath: '/v/thesis/chapters/intro.typ',
+				line: 3,
+				character: 1
+			}
 		])
 	})
 
@@ -443,9 +454,30 @@ describe('presentStatus', () => {
 
 	it('shows no word count without an active document, a count, or a running server', () => {
 		const base = { compilePhase: 'success', diagnostics: clean } as const
-		expect(presentStatus({ ...base, serverState: 'ready', hasActiveDocument: false, wordCount: count }).wordCount).toBe('')
-		expect(presentStatus({ ...base, serverState: 'ready', hasActiveDocument: true, wordCount: null }).wordCount).toBe('')
-		expect(presentStatus({ ...base, serverState: 'crashed', hasActiveDocument: true, wordCount: count }).wordCount).toBe('')
+		expect(
+			presentStatus({
+				...base,
+				serverState: 'ready',
+				hasActiveDocument: false,
+				wordCount: count
+			}).wordCount
+		).toBe('')
+		expect(
+			presentStatus({
+				...base,
+				serverState: 'ready',
+				hasActiveDocument: true,
+				wordCount: null
+			}).wordCount
+		).toBe('')
+		expect(
+			presentStatus({
+				...base,
+				serverState: 'crashed',
+				hasActiveDocument: true,
+				wordCount: count
+			}).wordCount
+		).toBe('')
 	})
 })
 

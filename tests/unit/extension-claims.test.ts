@@ -1,5 +1,5 @@
 import type { App, Plugin } from 'obsidian'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { ExtensionClaims, describeConflicts } from '../../src/plugin/extension-claims'
 import { TypstRuntime } from '../../src/plugin/runtime'

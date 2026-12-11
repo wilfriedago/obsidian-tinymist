@@ -3,7 +3,7 @@ import { EditorState, type TransactionSpec } from '@codemirror/state'
 import { EditorView, type ViewUpdate } from '@codemirror/view'
 
 import { TextFileView, type TFile, type WorkspaceLeaf } from 'obsidian'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { externalReplaceSpec } from '../../src/editor/source-editor-view'
 import { TypstEditorView, type TypstEditorHost } from '../../src/editor/typst-editor-view'

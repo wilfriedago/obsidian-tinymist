@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 
 import { MessageDecoder, encodeMessage, isNotification, isRequest, isResponse, JSONRPC_VERSION } from '../../src/typst/tinymist/protocol'
 

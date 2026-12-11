@@ -5,7 +5,7 @@ import { ensureSyntaxTree } from '@codemirror/language'
 import { EditorState, Text } from '@codemirror/state'
 
 import { typst_lezer } from 'codemirror-lang-typst/lezer'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 
 import { definitionLink, linkAt, stringLiteralAt, toFileLinks } from '../../src/editor/file-links'
 import { offsetToPosition, rangeToOffsets } from '../../src/editor/positions'
@@ -246,13 +246,21 @@ describe.runIf(process.env['SKIP_TINYMIST_TESTS'] !== '1')('Tinymist, live', () 
 		ensureSyntaxTree(state, source.length, 5_000)
 		const fileUri = (path: string) => absolutePathToFileUri(resolve(VAULT, path))
 
-		const response = await client.request<DocumentLink[] | null>('textDocument/documentLink', { textDocument: { uri } })
-		const linked = toFileLinks(state.doc, response).map((link) => ({ path: source.slice(link.from, link.to), target: link.target }))
+		const response = await client.request<DocumentLink[] | null>('textDocument/documentLink', {
+			textDocument: { uri }
+		})
+		const linked = toFileLinks(state.doc, response).map((link) => ({
+			path: source.slice(link.from, link.to),
+			target: link.target
+		}))
 		expect(linked).toEqual(
 			expect.arrayContaining([
 				{ path: 'README.md', target: fileUri('README.md') },
 				{ path: 'hayagriva/references.yml', target: fileUri('hayagriva/references.yml') },
-				{ path: 'project/assets/diagram.svg', target: fileUri('project/assets/diagram.svg') },
+				{
+					path: 'project/assets/diagram.svg',
+					target: fileUri('project/assets/diagram.svg')
+				},
 				{ path: 'imports/shared.typ', target: fileUri('imports/shared.typ') }
 			])
 		)
@@ -494,7 +502,7 @@ describe.runIf(process.env['SKIP_TINYMIST_TESTS'] !== '1')('Tinymist, live', () 
 		const spawnWith = (path: string) =>
 			new Promise<number | null | 'error'>((settle) => {
 				const child = host.spawn('tinymist', ['-V'], {
-					env: { ...process.env, PATH: path } as Record<string, string>
+					env: { ...process.env, PATH: path }
 				})
 				child.on('error', () => settle('error'))
 				child.on('exit', (code) => settle(code))

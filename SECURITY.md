@@ -107,7 +107,7 @@ have code execution on your machine; and the accepted items listed above.
 - Releases are built by GitHub Actions from a tagged commit, and `main.js` and
   `styles.css` carry a
   [build provenance attestation](https://github.com/wilfriedago/obsidian-tinymist/attestations).
-- `main.js` is a plain esbuild bundle. It is minified, never obfuscated, and
+- `main.js` is a plain bundle. It is minified, never obfuscated, and
   the full source is in this repository.
 - The plugin does not self-update, and never downloads or updates Tinymist.
 - Runtime dependencies are kept to two, both for syntax highlighting and both

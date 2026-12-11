@@ -149,7 +149,7 @@ jobs:
         run: pnpm run test:unit
 
       - name: Build
-        run: node esbuild.config.mjs production
+        run: pnpm exec vp pack
 
       - name: Check the release artifacts exist
         run: |

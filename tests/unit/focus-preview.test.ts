@@ -1,5 +1,5 @@
 import type { App, Plugin, WorkspaceLeaf } from 'obsidian'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { TypstEditorView } from '../../src/editor/typst-editor-view'
 import { registerCommands } from '../../src/plugin/commands'
@@ -15,7 +15,9 @@ import { TYPST_PREVIEW_VIEW_TYPE, TypstPreviewView, type TypstPreviewHost } from
 describe('Focus preview', () => {
 	function preview(vaultPath: string, rendered: boolean) {
 		const leaf = {} as WorkspaceLeaf
-		const view = new TypstPreviewView(leaf, { previewStartsPinned: () => false } as unknown as TypstPreviewHost)
+		const view = new TypstPreviewView(leaf, {
+			previewStartsPinned: () => false
+		} as unknown as TypstPreviewHost)
 		// The stub's ItemView does not keep its leaf, as Obsidian's does.
 		;(view as { leaf: WorkspaceLeaf }).leaf = leaf
 		leaf.view = view
@@ -57,7 +59,10 @@ describe('Focus preview', () => {
 	it('from the editor, focuses the preview of the document being edited', () => {
 		const other = preview('basic.typ', true)
 		const own = preview('long.typ', true)
-		const { runtime } = runtimeWith({ activeEditorPath: 'long.typ', previews: [other.view, own.view] })
+		const { runtime } = runtimeWith({
+			activeEditorPath: 'long.typ',
+			previews: [other.view, own.view]
+		})
 		expect(runtime.previewToFocus()).toBe(own.view)
 	})
 
@@ -72,7 +77,10 @@ describe('Focus preview', () => {
 		const { runtime } = runtimeWith({ activePreview: message.view, previews: [message.view] })
 		expect(runtime.previewToFocus()).toBeNull()
 
-		const fromEditor = runtimeWith({ activeEditorPath: 'errors.typ', previews: [message.view] })
+		const fromEditor = runtimeWith({
+			activeEditorPath: 'errors.typ',
+			previews: [message.view]
+		})
 		expect(fromEditor.runtime.previewToFocus()).toBeNull()
 	})
 
@@ -84,7 +92,10 @@ describe('Focus preview', () => {
 
 	it('reveals the leaf before focusing the frame, since activating it afterwards would take the focus back', async () => {
 		const shown = preview('long.typ', true)
-		const { runtime, app, calls } = runtimeWith({ activeEditorPath: 'long.typ', previews: [shown.view] })
+		const { runtime, app, calls } = runtimeWith({
+			activeEditorPath: 'long.typ',
+			previews: [shown.view]
+		})
 		shown.frame.focus.mockImplementation(() => calls.push('focus'))
 
 		await runtime.focusPreview(shown.view)
@@ -97,7 +108,9 @@ describe('Focus preview', () => {
 		const shown = preview('long.typ', true)
 		type Command = { id: string; checkCallback?: (checking: boolean) => boolean }
 		const commands = new Map<string, Command>()
-		const plugin = { addCommand: (command: Command) => commands.set(command.id, command) } as unknown as Plugin
+		const plugin = {
+			addCommand: (command: Command) => commands.set(command.id, command)
+		} as unknown as Plugin
 
 		const withPreview = runtimeWith({ activeEditorPath: 'long.typ', previews: [shown.view] })
 		const focus = vi.spyOn(withPreview.runtime, 'focusPreview').mockResolvedValue()

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { LogSink, Logger } from '../../src/shared/logging'
 import { TinymistClient, type ClientTransport } from '../../src/typst/tinymist/client'

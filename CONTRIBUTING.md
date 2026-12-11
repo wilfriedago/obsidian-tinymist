@@ -17,8 +17,9 @@ Security problems go through [SECURITY.md](SECURITY.md) instead, privately.
 
 ## Getting set up
 
-Node 22.12+ and [pnpm](https://pnpm.io), at the version pinned in
-`package.json`'s `packageManager` field.
+Node 22.18+, 24.11+ or 26+ (Vite+'s range, in `package.json`'s `engines`), and
+[pnpm](https://pnpm.io), at the version pinned in `package.json`'s
+`packageManager` field.
 
 ```sh
 git clone https://github.com/wilfriedago/obsidian-tinymist
@@ -77,8 +78,9 @@ Two things to expect from a reload, both specific to this plugin:
 
 - The Tinymist process is killed and respawned, so an open preview restarts and
   the first compile after a reload is a cold one.
-- esbuild does not typecheck. Run `pnpm dev:check` in a second terminal, or a
-  type error will reach the vault as a runtime failure instead of a build one.
+- The watch build does not typecheck. Run `pnpm dev:check` in a second
+  terminal, or a type error will reach the vault as a runtime failure instead
+  of a build one.
 
 **Never develop against a vault you care about.** `test-vault/` exists for
 this, with fixtures covering valid and broken documents, multi-file imports, a
@@ -90,17 +92,18 @@ real project with a `typst.toml`, and a PDF that predates the plugin.
 pnpm dev               # link the dev vault, then watch build
 pnpm dev:setup         # just the vault wiring, without the watch
 pnpm dev:hot-reload    # install the live-reload plugin into test-vault/
-pnpm dev:check         # typecheck in watch mode; esbuild does not typecheck
+pnpm dev:check         # typecheck in watch mode; the watch build does not typecheck
 pnpm build             # typecheck, then production build into dist/
+pnpm check             # format, lint and typecheck in one pass
 pnpm typecheck
-pnpm lint              # oxlint, including the Obsidian review rules
-pnpm lint:fix          # apply oxlint's automatic fixes
-pnpm fmt               # check formatting with oxfmt
+pnpm lint              # lint, including the Obsidian review rules
+pnpm lint:fix          # apply the linter's automatic fixes
+pnpm fmt               # check formatting
 pnpm fmt:fix           # format in place
 pnpm test              # everything
 pnpm test:unit         # no Tinymist needed
 pnpm test:integration  # drives a real Tinymist
-pnpm test:watch        # vitest in watch mode
+pnpm test:watch        # tests in watch mode
 pnpm validate:manifest
 pnpm check:codemirror  # CodeMirror packages accept the versions Obsidian ships
 ```
@@ -110,9 +113,25 @@ CI runs `validate:manifest`, `check:codemirror`, `lint`, `typecheck`,
 `test:integration` against a real Tinymist on Node 24. It does not run
 `pnpm fmt`, so run it before pushing.
 
+Formatting, linting, type checking, tests and the build are
+[Vite+](https://viteplus.dev)'s `vp`: `vp fmt` (Oxfmt), `vp lint` (Oxlint),
+`vp check`, `vp test` (Vitest) and `vp pack` (tsdown). Their settings all live
+in `vite.config.ts`. Tests import from `vite-plus/test`, not `vitest`.
+
+The rest are not `vp`; their scripts are in `package.json`:
+
+- `dev:check` runs `tsc --watch`, because `vp` has no watch mode for type
+  checking.
+- `dev:setup` (and the first half of `dev`) runs `scripts/dev-vault.mjs`, and
+  `dev:hot-reload` runs `scripts/install-hot-reload.mjs`.
+- `validate:manifest` and `check:codemirror` run
+  `scripts/validate-manifest.mjs` and `scripts/check-codemirror.mjs`.
+
 ### How the Obsidian rules run
 
-oxlint is the only linter. It runs its own rules plus the
+Oxlint, through `vp lint`, is the only linter. It runs type-aware, so the
+typescript-eslint `no-unsafe-*` rules Obsidian's review reports run on `src/`
+locally too. It also runs the
 `eslint-plugin-obsidianmd` review rules, loaded through
 `scripts/oxlint-obsidianmd.mjs`. Eight of those rules need the TypeScript
 checker, which oxlint's JS plugin host does not provide, so that module builds
@@ -184,9 +203,11 @@ in the pull request.
 
 ## Code style
 
-Formatting is [oxfmt](https://oxc.rs/docs/guide/usage/formatter)'s, configured
-in `.oxfmtrc.json`: tabs, single quotes, no semicolons. Run `pnpm fmt:fix`
-before pushing; `pnpm fmt` checks without writing.
+Formatting is [Oxfmt](https://oxc.rs/docs/guide/usage/formatter)'s, configured
+in the `fmt` block of `vite.config.ts`: single quotes, no semicolons, no
+trailing commas, 140 columns. Indentation comes from `.editorconfig`: tabs, but
+two spaces in Markdown, YAML and JSON. Run `pnpm fmt:fix` before pushing;
+`pnpm fmt` checks without writing.
 
 The one thing reviewers will actually push back on is **comments that restate
 the code**. Comments here are for what the code cannot say: why a boundary

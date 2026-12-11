@@ -1,5 +1,5 @@
 import type { App, Plugin } from 'obsidian'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { TypstRuntime } from '../../src/plugin/runtime'
 import type { DiagnosticsStore } from '../../src/typst/diagnostics/store'

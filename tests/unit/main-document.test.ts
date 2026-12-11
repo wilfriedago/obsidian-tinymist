@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 
 import {
 	projectEntryPoint,
@@ -32,7 +32,10 @@ const THESIS = {
 }
 
 function projectOf(files: Record<string, string>, documentPath: string): TypstProject {
-	return resolveProject({ exists: (path) => path in files }, documentPath, { strategy: 'auto', customRoot: '' })
+	return resolveProject({ exists: (path) => path in files }, documentPath, {
+		strategy: 'auto',
+		customRoot: ''
+	})
 }
 
 async function mainOf(files: Record<string, string>, documentPath: string): Promise<string> {
@@ -66,12 +69,18 @@ describe('resolveMainDocument', () => {
 	it('leaves a file alone when the manifest names no entry point, or a missing one', async () => {
 		const withoutEntry = { ...THESIS, 'thesis/typst.toml': '[package]\nname = "thesis"\n' }
 		expect(await mainOf(withoutEntry, 'thesis/chapters/intro.typ')).toBe('thesis/chapters/intro.typ')
-		const missingEntry = { ...THESIS, 'thesis/typst.toml': MANIFEST.replace('main.typ', 'gone.typ') }
+		const missingEntry = {
+			...THESIS,
+			'thesis/typst.toml': MANIFEST.replace('main.typ', 'gone.typ')
+		}
 		expect(await mainOf(missingEntry, 'thesis/chapters/intro.typ')).toBe('thesis/chapters/intro.typ')
 	})
 
 	it('reads what the source gives it, so an unsaved include counts', async () => {
-		const unsaved = { ...THESIS, 'thesis/main.typ': `${THESIS['thesis/main.typ']}#include "scratch.typ"\n` }
+		const unsaved = {
+			...THESIS,
+			'thesis/main.typ': `${THESIS['thesis/main.typ']}#include "scratch.typ"\n`
+		}
 		expect(await mainOf(unsaved, 'thesis/scratch.typ')).toBe('thesis/main.typ')
 	})
 
@@ -88,14 +97,22 @@ describe('resolveMainDocument', () => {
 
 describe('projectEntryPoint', () => {
 	it('resolves the entry point against the manifest folder', async () => {
-		const files = { ...THESIS, 'thesis/typst.toml': MANIFEST.replace('"main.typ"', '"src/main.typ"'), 'thesis/src/main.typ': '' }
+		const files = {
+			...THESIS,
+			'thesis/typst.toml': MANIFEST.replace('"main.typ"', '"src/main.typ"'),
+			'thesis/src/main.typ': ''
+		}
 		expect(await projectEntryPoint(vault(files), 'thesis/chapters/intro.typ', projectOf(files, 'thesis/chapters/intro.typ'))).toBe(
 			'thesis/src/main.typ'
 		)
 	})
 
 	it('ignores a manifest above a configured root', async () => {
-		const project: TypstProject = { root: 'thesis/chapters', origin: 'configured', manifestPath: null }
+		const project: TypstProject = {
+			root: 'thesis/chapters',
+			origin: 'configured',
+			manifestPath: null
+		}
 		expect(await projectEntryPoint(vault(THESIS), 'thesis/chapters/intro.typ', project)).toBeNull()
 	})
 
