@@ -15,6 +15,7 @@ updates:
       dev-tooling:
         patterns:
           - 'oxlint'
+          - 'oxfmt'
           - 'eslint*'
           - 'typescript*'
           - 'vitest'
