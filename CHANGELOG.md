@@ -60,18 +60,21 @@ release turns them into its section and its GitHub release notes.
 
 ### Changed
 
-- **Find and replace looks like a note's.** In Typst, bibliography, YAML, and
-  TOML files, **Ctrl/Cmd+F** used to open CodeMirror's plain grey panel, with
-  text buttons and checkboxes that ignored the theme. It is now built the way
-  Obsidian builds a Markdown note's search bar, so your theme, community themes
-  included, draws it the same way: icon buttons for previous, next, find all,
-  replace, and replace all, a "3 / 12" match count, and the current match
-  ringed in your accent colour. Match case, regular expressions, and whole
-  words are icon toggles beside the search field. The keys follow a note too:
-  Enter and Shift+Enter move between matches, Enter in the replace field
-  replaces, Alt+Enter selects every match, Ctrl/Cmd+Alt+Enter replaces them
-  all, and Escape closes the bar and returns to the text. Replace opens with
-  **Cmd+Option+F** on macOS and **Ctrl+H** elsewhere, as in a note.
+- **Find and replace is a floating widget drawn by your theme.** In Typst,
+  bibliography, YAML, and TOML files, **Ctrl/Cmd+F** used to open CodeMirror's
+  plain grey panel across the top of the editor, with text buttons and
+  checkboxes that ignored the theme. It now floats over the top right of the
+  text, as in a code editor, so opening it no longer pushes the text down. It
+  is built from the classes of a Markdown note's search bar, so your theme,
+  community themes included, draws its fields and buttons: icon buttons for
+  previous, next, find all, replace, and replace all, a "3 / 12" match count,
+  and the current match ringed in your accent colour. Match case, whole word,
+  and regular expression are icon toggles inside the end of the search field.
+  A chevron on the left shows or hides the replace row, which also opens with
+  **Cmd+Option+F** on macOS and **Ctrl+H** elsewhere, as in a note. The keys
+  follow a note too: Enter and Shift+Enter move between matches, Enter in the
+  replace field replaces, Alt+Enter selects every match, Ctrl/Cmd+Alt+Enter
+  replaces them all, and Escape closes the widget and returns to the text.
 - **Selecting a word highlights its other occurrences more visibly.** Matches
   are outlined and tinted, whole words only, and ignore one-character
   selections. Dark themes also get a stronger selection to stay above them.

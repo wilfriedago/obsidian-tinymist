@@ -146,13 +146,17 @@ Open `basic.typ` beside a Markdown note, and compare each step with the note's
 own **Cmd/Ctrl+F**. Do it in the default light theme, the default dark theme,
 and one community theme (Minimal, or Catppuccin).
 
-- [ ] **Cmd/Ctrl+F** opens a search bar above the text that looks like the note's: same field, icons, spacing, and background, and no grey CodeMirror strip or native buttons.
+- [ ] **Cmd/Ctrl+F** opens a widget floating at the top right of the text, drawn as a popover: the theme's background, border, and shadow, the note's search field and icons, and no grey CodeMirror strip or native buttons. The text does not move down.
+- [ ] Clicking the text to the left of the widget places the caret there; nothing invisible blocks it.
+- [ ] Narrowing the pane shrinks the search field; the widget never runs past the left edge.
+- [ ] The chevron shows and hides the replace row, points right when hidden and down when shown, and moves the focus to the row it opens. The replace field is as wide as the search field, with its buttons under the count.
+- [ ] Going to a match near the top of the text scrolls it below the widget, not under it.
 - [ ] With text selected, it opens with that text in the field, selected; with nothing selected, the field is empty.
-- [ ] Typing moves to the nearest match as you type, and the count reads `1 / N` like the note's.
+- [ ] The count reads `No results` while the field is empty. Typing moves to the nearest match as you type, and the count reads `1 / N` like the note's.
 - [ ] The current match has the note's accent ring; the other matches are not tinted.
 - [ ] Enter and **F3** go to the next match, Shift+Enter and **Shift+F3** to the previous, and **Cmd/Ctrl+G** does too, from the field or from the text, without opening the graph.
 - [ ] The match case, regular expression, and whole word toggles change the matches and the count, look pressed when on, and say so to a screen reader.
-- [ ] **Cmd+Option+F** on macOS, **Ctrl+H** elsewhere, opens it with the replace row showing; **Cmd/Ctrl+F** hides the row again.
+- [ ] **Cmd+Option+F** on macOS, **Ctrl+H** elsewhere, opens it with the replace row showing and the chevron pointing down; **Cmd/Ctrl+F** hides the row again.
 - [ ] Enter in the replace field replaces the current match and moves on; with the field empty, it only moves on.
 - [ ] **Alt+Enter** selects every match; **Cmd/Ctrl+Alt+Enter** in the replace field replaces them all, and one Undo restores them.
 - [ ] Every button shows the note's tooltip, with its hotkey on a second line.

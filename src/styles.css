@@ -245,6 +245,100 @@
 		border-bottom: none;
 	}
 
+	/* The find widget floats over the top right of the text, as a code
+	   editor's does, instead of taking a strip across the editor. The strip
+	   CodeMirror inserts stays full width so the widget can sit at its end,
+	   but lets clicks through to the text around the widget. CodeMirror
+	   still counts the widget's height as a scroll margin, so the match it
+	   scrolls to is not hidden underneath. */
+	.cm-panels.cm-panels-top:has(> .tinymist-find-widget) {
+		position: absolute;
+		display: flex;
+		justify-content: flex-end;
+		pointer-events: none;
+	}
+
+	/* Drawn as Obsidian draws its menus and popovers. */
+	.document-search-container.tinymist-find-widget {
+		flex-direction: row;
+		align-items: stretch;
+		gap: var(--size-4-1);
+		width: min(35rem, 100% - var(--size-4-12));
+		margin: var(--size-4-2) var(--size-4-6) 0 var(--size-4-6);
+		padding: var(--size-4-1);
+		background-color: var(--background-primary);
+		border: var(--border-width) solid var(--background-modifier-border-hover);
+		border-radius: var(--radius-m);
+		box-shadow: var(--shadow-s);
+		pointer-events: auto;
+	}
+
+	/* The chevron spans both rows, so it stays put as replace opens. */
+	.tinymist-find-replace-toggle {
+		cursor: pointer;
+		align-self: stretch;
+		height: auto;
+		padding: 0 var(--size-2-1);
+	}
+
+	/* One grid for both rows, so the replace field lines up with the search
+	   field and its buttons sit under the counter. */
+	.tinymist-find-rows {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: var(--size-4-1) var(--size-4-2);
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+
+	.tinymist-find-widget .document-search,
+	.tinymist-find-widget.mod-replace-mode .document-replace {
+		display: contents;
+	}
+
+	.tinymist-find-widget .document-search-input,
+	.tinymist-find-widget .document-replace-input {
+		min-width: 0;
+	}
+
+	/* Match case, whole word and regexp sit inside the end of the field. */
+	.tinymist-find-widget .document-search-input {
+		position: relative;
+	}
+
+	.tinymist-find-widget .document-search-input input {
+		width: 100%;
+		padding-inline-end: calc(3 * (var(--icon-xs) + 2 * var(--size-2-2)) + var(--size-4-2));
+	}
+
+	.tinymist-search-options {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-end: var(--size-2-2);
+		gap: 0;
+	}
+
+	.tinymist-search-options .clickable-icon {
+		--icon-size: var(--icon-xs);
+		padding: var(--size-2-2);
+	}
+
+	.tinymist-find-actions,
+	.tinymist-find-widget .document-replace-buttons {
+		display: flex;
+		align-items: center;
+		gap: var(--size-4-1);
+	}
+
+	/* Obsidian puts the counter inside the field; here it stands beside it,
+	   wide enough for "No results" so the field keeps its width. */
+	.tinymist-find-widget .document-search-count {
+		position: static;
+		transform: none;
+		min-width: 5.5em;
+		white-space: nowrap;
+	}
+
 	/* Matches, as a note marks its current match: Obsidian's own
 	   `.obsidian-search-match-highlight`, a ring in the accent colour. That
 	   rule is scoped to Markdown editors, so it is restated here with the same
