@@ -5,7 +5,7 @@ import { requestFormattingEdits } from '../editor/language-features'
 import { SourceEditorView } from '../editor/source-editor-view'
 import { TypstEditorView, TYPST_EDITOR_VIEW_TYPE } from '../editor/typst-editor-view'
 import { resolveDesktopHost, type DesktopHost } from '../platform/desktop'
-import { PreviewController } from '../preview/preview-controller'
+import { PreviewController, type PreviewSession } from '../preview/preview-controller'
 import {
 	TypstPreviewView,
 	TYPST_PREVIEW_VIEW_TYPE,
@@ -34,6 +34,7 @@ import {
 	type PublishDiagnosticsParams,
 	type ShowDocumentParams
 } from '../typst/tinymist/protocol'
+import { compileStatusNames, describeCompileProblem, shouldPinMain } from './compile-target'
 import { BIBLATEX_EXTENSION, DATA_EXTENSIONS, HAYAGRIVA_EXTENSIONS, TYPST_EXTENSION } from './constants'
 import { openLinkedFile, type LinkedFilePlacement } from './linked-files'
 import { createFile, defaultNewFileFolder, isFolder } from './new-file'
@@ -345,7 +346,7 @@ export class TypstRuntime {
 			this.app.vault.on('rename', (file, oldPath) => {
 				if (file instanceof TFile) {
 					this.onFileRenamed(oldPath, file.path)
-					this.mainDocuments.clear()
+					this.onProjectFilesChanged()
 				}
 			})
 		)
@@ -355,7 +356,7 @@ export class TypstRuntime {
 				if (file instanceof TFile) {
 					this.session?.close(file.path)
 					this.diagnostics.clear(file.path)
-					this.mainDocuments.clear()
+					this.onProjectFilesChanged()
 				}
 			})
 		)
@@ -377,6 +378,19 @@ export class TypstRuntime {
 		}
 		// Tinymist does not retract diagnostics for a URI it stops seeing.
 		this.diagnostics.clear(oldPath)
+	}
+
+	/**
+	 * A rename or delete can change any document's main document, or remove
+	 * the pinned one. The pin is forgotten as well as the cache: Obsidian
+	 * fires no `file-open` for a rename, so nothing else would replace a pin
+	 * on a path that no longer exists, and the focused document would go
+	 * undiagnosed until focus moved.
+	 */
+	private onProjectFilesChanged(): void {
+		this.mainDocuments.clear()
+		this.pinnedMain = undefined
+		this.syncPinnedMain()
 	}
 
 	private createManager(host: DesktopHost): TinymistManager {
@@ -434,8 +448,8 @@ export class TypstRuntime {
 			}),
 			client.onNotification(TINYMIST_NOTIFICATION.previewDispose, (params) => {
 				const taskId = (params as { taskId?: string } | undefined)?.taskId
-				if (taskId) {
-					this.previews.forgetTask(taskId)
+				if (taskId && this.previews.forgetTask(taskId)?.isPrimary) {
+					this.releaseCompiler()
 				}
 			})
 		)
@@ -731,13 +745,20 @@ export class TypstRuntime {
 	private async stopPreview(vaultPath: VaultPath): Promise<void> {
 		const wasPrimary = this.previews.getSession(vaultPath)?.isPrimary === true
 		await this.previews.stop(this.manager?.getClient() ?? null, vaultPath)
-		// The compiler stays locked on the stopped task's document until
-		// something pins it elsewhere (verified against 0.15.8), so without this
-		// an edit to any other file would go undiagnosed.
 		if (wasPrimary) {
-			this.pinnedMain = undefined
-			this.syncPinnedMain()
+			this.releaseCompiler()
 		}
+	}
+
+	/**
+	 * After a primary preview ends, whether stopped here or disposed by
+	 * Tinymist. The compiler stays locked on that task's document until
+	 * something pins it elsewhere (verified against 0.15.8), so without a new
+	 * pin an edit to any other file would go undiagnosed.
+	 */
+	private releaseCompiler(): void {
+		this.pinnedMain = undefined
+		this.syncPinnedMain()
 	}
 
 	async togglePreview(documentPath: VaultPath): Promise<void> {
@@ -766,11 +787,19 @@ export class TypstRuntime {
 			}
 		}
 
-		const preview = await this.previews.start(client, vaultPath, session.absolutePathFor(vaultPath), {
-			refreshOnType: this.settings.previewRefresh === 'onType',
-			partialRendering: this.settings.previewPartialRendering,
-			invertColors: this.resolveInvertColors(themeOverride)
-		})
+		let preview: PreviewSession
+		try {
+			preview = await this.previews.start(client, vaultPath, session.absolutePathFor(vaultPath), {
+				refreshOnType: this.settings.previewRefresh === 'onType',
+				partialRendering: this.settings.previewPartialRendering,
+				invertColors: this.resolveInvertColors(themeOverride)
+			})
+		} catch (error) {
+			// Pins were held back while it was starting, and a start that failed
+			// part way may still have moved the compiler.
+			this.releaseCompiler()
+			throw error
+		}
 		if (preview.isPrimary) {
 			// Starting it moved the compiler onto this document, whatever was
 			// pinned before.
@@ -782,9 +811,6 @@ export class TypstRuntime {
 	/**
 	 * Why a preview's frame is empty, when the reason is that its document has
 	 * never compiled since the preview started.
-	 *
-	 * The count is the project's, not the previewed file's: a main document
-	 * usually fails on an error in one of the chapters it includes.
 	 */
 	private describeCompileProblem(vaultPath: VaultPath): string | null {
 		if (this.previews.renderState(vaultPath) !== 'failing') {
@@ -792,8 +818,7 @@ export class TypstRuntime {
 		}
 		const root = this.projectFor(vaultPath).root
 		const { errors } = this.diagnostics.summarizeWhere((path) => root.length === 0 || path.startsWith(`${root}/`))
-		const count = errors > 0 ? `: ${errors} ${errors === 1 ? 'error' : 'errors'}` : ''
-		return `This document doesn't compile yet${count}. See the editor for details.`
+		return describeCompileProblem(root, errors)
 	}
 
 	/**
@@ -808,10 +833,17 @@ export class TypstRuntime {
 		} catch (error) {
 			this.logger.debug('Working out the main document failed', error)
 		}
-		if (this.mainDocuments.get(vaultPath) !== main && main !== vaultPath) {
-			this.logger.debug('Compiling through the main document', `${vaultPath} -> ${main}`)
-		}
+		const known = this.knownMainDocumentFor(vaultPath)
 		this.mainDocuments.set(vaultPath, main)
+		if (known !== main) {
+			if (main !== vaultPath) {
+				this.logger.debug('Compiling through the main document', `${vaultPath} -> ${main}`)
+			}
+			// The status bar may have judged this document by itself, before
+			// its main document was known, and a pin that does not change
+			// triggers no compile that would correct it.
+			this.updateStatusBar()
+		}
 		return main
 	}
 
@@ -855,10 +887,9 @@ export class TypstRuntime {
 
 	private async applyPinnedMain(): Promise<void> {
 		const activePath = this.activeEditor()?.vaultPath
-		// No document in focus means nothing new to compile, and a primary
-		// preview holds the compiler on its own document: pinning would make it
-		// render something else. See `PreviewController.primarySession`.
-		if (!activePath || this.previews.primarySession()) {
+		// No document in focus means nothing new to compile. See
+		// `shouldPinMain` for the rest.
+		if (!activePath || this.previews.holdsCompiler()) {
 			return
 		}
 		const main = await this.mainDocumentFor(activePath)
@@ -867,8 +898,8 @@ export class TypstRuntime {
 		if (!client || !session || !client.supportsCommand(TINYMIST_COMMAND.pinMain)) {
 			return
 		}
-		// Checked again: a preview can start while the project is being read.
-		if (main === this.pinnedMain || this.previews.primarySession()) {
+		// Decided only now: a preview can start while the project is being read.
+		if (!shouldPinMain(main, this.pinnedMain, this.previews.holdsCompiler())) {
 			return
 		}
 		await client.executeCommand(TINYMIST_COMMAND.pinMain, [session.absolutePathFor(main)], 10_000)
@@ -1025,15 +1056,8 @@ export class TypstRuntime {
 		})
 	}
 
-	/**
-	 * Whether a `tinymist/compileStatus` path names a document. Tinymist
-	 * reports it relative to the project root, as `/main.typ` for
-	 * `papers/thesis/main.typ` (verified against 0.15.8).
-	 */
 	private compileStatusNames(vaultPath: VaultPath, reportedPath: string): boolean {
-		const root = this.projectFor(vaultPath).root
-		const relative = root.length > 0 && vaultPath.startsWith(`${root}/`) ? vaultPath.slice(root.length + 1) : vaultPath
-		return reportedPath.replace(/\\/g, '/') === `/${relative}`
+		return compileStatusNames(this.projectFor(vaultPath).root, vaultPath, reportedPath)
 	}
 
 	/* ---------------------------------------------------------------------- */

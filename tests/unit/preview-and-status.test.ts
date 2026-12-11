@@ -191,8 +191,11 @@ describe('PreviewController', () => {
 			invertColors: 'never' as const
 		})
 		expect(c.vaultPathForTask(session.taskId)).toBe('a.typ')
-		c.forgetTask(session.taskId)
+		// The runtime re-pins after a primary task goes, so it needs to know which it was.
+		expect(c.forgetTask(session.taskId)).toMatchObject({ vaultPath: 'a.typ', isPrimary: true })
 		expect(c.getSession('a.typ')).toBeNull()
+		expect(c.holdsCompiler()).toBe(false)
+		expect(c.forgetTask(session.taskId)).toBeNull()
 	})
 
 	it('does not scroll a document that has no preview', async () => {
@@ -290,6 +293,38 @@ describe('PreviewController', () => {
 		expect(c.primarySession()).toBeNull()
 	})
 
+	it('holds the compiler while a primary task is still starting', async () => {
+		const c = controller()
+		const { client } = scriptedClient({ [TINYMIST_COMMAND.startPreview]: startResult })
+		const starting = c.start(client, 'a.typ', '/v/a.typ', options)
+		// No session yet, but the start may already have reached Tinymist.
+		expect(c.primarySession()).toBeNull()
+		expect(c.holdsCompiler()).toBe(true)
+		await starting
+		expect(c.holdsCompiler()).toBe(true)
+		await c.stop(client, 'a.typ')
+		expect(c.holdsCompiler()).toBe(false)
+	})
+
+	it('lets go of the compiler when a primary task fails to start', async () => {
+		const c = controller()
+		const { client } = scriptedClient({ [TINYMIST_COMMAND.startPreview]: {} })
+		await expect(c.start(client, 'a.typ', '/v/a.typ', options)).rejects.toThrow()
+		expect(c.holdsCompiler()).toBe(false)
+	})
+
+	it('does not count a second task as holding the compiler', async () => {
+		const c = controller()
+		const { client } = scriptedClient({ [TINYMIST_COMMAND.startPreview]: startResult })
+		await c.start(client, 'a.typ', '/v/a.typ', options)
+		const other = scriptedClient({ [TINYMIST_COMMAND.startPreview]: { ...startResult, isPrimary: false } })
+		const starting = c.start(other.client, 'b.typ', '/v/b.typ', options)
+		await c.stop(client, 'a.typ')
+		expect(c.holdsCompiler()).toBe(false)
+		await starting
+		expect(c.holdsCompiler()).toBe(false)
+	})
+
 	it('scrolls the previewed document to a position in the file the caret is in', async () => {
 		const { client, requests } = scriptedClient({ [TINYMIST_COMMAND.startPreview]: startResult })
 		const c = controller()
@@ -362,7 +397,8 @@ describe('presentStatus', () => {
 				serverState: 'ready',
 				compilePhase: 'error',
 				diagnostics: clean,
-				hasActiveDocument: true
+				hasActiveDocument: true,
+				wordCount: null
 			})
 		).toMatchObject({ text: 'Typst: does not compile', modifier: 'error' })
 	})

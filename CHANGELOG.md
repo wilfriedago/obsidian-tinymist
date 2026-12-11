@@ -38,8 +38,9 @@ release turns them into its section and its GitHub release notes.
   entry point. Before, the file was compiled on its own, so every citation and
   every reference to another chapter failed with "label does not exist", and the
   preview stayed blank. The preview shows the whole document and still scrolls
-  to the caret in the chapter. A file the entry point does not reach is still
-  compiled on its own.
+  to the caret in the chapter, and the word count in the status bar is the
+  whole document's. A file the entry point does not reach is still compiled
+  on its own.
 - **A preview that cannot render says why.** When a document fails to compile
   before the preview has shown anything, the pane says so and how many errors
   there are, instead of staying blank.
@@ -47,7 +48,8 @@ release turns them into its section and its GitHub release notes.
   compile.** It also describes the previewed document while the preview has
   focus, rather than reporting no problems.
 - **Closing a preview no longer stops diagnostics for other files.** Tinymist
-  kept compiling the closed preview's document until another preview started.
+  kept compiling the closed preview's document until another preview started,
+  whether the preview was closed in Obsidian or ended by Tinymist.
 
 ### Security
 

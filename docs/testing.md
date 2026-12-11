@@ -205,6 +205,11 @@ _Following the active document_
 - [ ] Typing an undefined reference into the chapter while the preview is closed, then opening the preview, shows _This document doesn't compile yet: 1 error_ instead of a blank pane, and the status bar says **Typst: 1 error**. Fixing it renders the document and removes the message.
 - [ ] With the preview focused, the status bar describes the previewed document; with an error in the chapter, it says **Typst: does not compile**, not **ready**.
 - [ ] After closing a preview, an error typed into another document is underlined.
+- [ ] With the chapter focused and `main.typ` passing, the status bar shows the word count of the whole document.
+- [ ] With an error in `main.typ` and a second chapter added to `main.typ`'s includes, focusing that chapter says **Typst: does not compile** straight away, not **ready**.
+- [ ] Renaming `project/main.typ` while the chapter is focused makes the chapter compile on its own straight away: its citation is underlined without switching tabs. Renaming it back and focusing the chapter again clears it.
+- [ ] Renaming the focused `basic.typ` and then typing an error into it underlines the error.
+- [ ] With a preview of `basic.typ` and the chapter both open, restarting Obsidian with the chapter focused restores the preview showing `basic.typ`, not `main.typ`.
 - [ ] For `basic.typ` it reports the file's own folder.
 - [ ] Setting the strategy to "Always the vault root" changes the answer and restarts the server.
 - [ ] With the strategy on "A folder I choose" and `customProjectRoot` edited to `../../outside` in `data.json`, **Typst: Show project root** reports `outside` inside the vault, not a folder beside it.

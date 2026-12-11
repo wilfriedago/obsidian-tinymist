@@ -206,6 +206,12 @@ A file counts as included when the entry point, or a file it includes, names it
 in an `#include` or `#import` with a literal path. A file nothing includes, such
 as a scratch file in the project folder, is compiled on its own.
 
+`typst.toml` is Typst's package manifest, and Typst itself reads `entrypoint`
+only for packages. This plugin reads it for any project, so a project that is
+not a package opts in by adding the `[package]` table above, all three keys
+included. In a package, the same applies to every module the entry point
+imports: previewing one shows the entry point, not the module on its own.
+
 The alternatives are **Always the vault root** (one project; `/`-absolute
 imports reach anywhere) and **A folder I choose**. Changing this restarts
 Tinymist, which reads it at startup.

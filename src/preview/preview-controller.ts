@@ -47,6 +47,8 @@ export class PreviewController {
 	private readonly starting = new Map<VaultPath, Promise<PreviewSession>>()
 	/** Keyed like {@link sessions}, but set before the task is asked for, see {@link noteCompile}. */
 	private readonly renderStates = new Map<VaultPath, PreviewRenderState>()
+	/** Documents whose task is being started as the primary one, see {@link holdsCompiler}. */
+	private readonly startingPrimary = new Set<VaultPath>()
 
 	constructor(private readonly logger: Logger) {}
 
@@ -72,6 +74,17 @@ export class PreviewController {
 			}
 		}
 		return null
+	}
+
+	/**
+	 * Whether a preview holds the language server's compiler, or is about to.
+	 *
+	 * A primary task that is still starting counts. Its `startPreview` may
+	 * already have reached Tinymist, and a pin sent after it would change the
+	 * page it is about to render, as with a running one.
+	 */
+	holdsCompiler(): boolean {
+		return this.startingPrimary.size > 0 || this.primarySession() !== null
 	}
 
 	/** Documents with a task running or being started. */
@@ -162,11 +175,16 @@ export class PreviewController {
 		})
 
 		let result: StartPreviewResult
+		if (!notPrimary) {
+			this.startingPrimary.add(vaultPath)
+		}
 		try {
 			result = await client.executeCommand<StartPreviewResult>(TINYMIST_COMMAND.startPreview, [args], 60_000)
 		} catch (error) {
 			this.renderStates.delete(vaultPath)
 			throw asTypstError(error, 'preview-unavailable', { Document: vaultPath })
+		} finally {
+			this.startingPrimary.delete(vaultPath)
 		}
 
 		const port = result.staticServerPort
@@ -223,6 +241,7 @@ export class PreviewController {
 		this.sessions.clear()
 		this.starting.clear()
 		this.renderStates.clear()
+		this.startingPrimary.clear()
 	}
 
 	/**
@@ -270,13 +289,15 @@ export class PreviewController {
 		return null
 	}
 
-	/** Forgets a task Tinymist has told us is gone. */
-	forgetTask(taskId: string): void {
+	/** Forgets a task Tinymist has told us is gone, and returns what it was. */
+	forgetTask(taskId: string): PreviewSession | null {
 		const vaultPath = this.vaultPathForTask(taskId)
+		const session = vaultPath === null ? null : (this.sessions.get(vaultPath) ?? null)
 		if (vaultPath !== null) {
 			this.sessions.delete(vaultPath)
 			this.renderStates.delete(vaultPath)
 		}
+		return session
 	}
 }
 
