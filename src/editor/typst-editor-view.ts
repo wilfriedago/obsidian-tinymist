@@ -158,6 +158,10 @@ export class TypstEditorView extends SourceEditorView<TypstEditorHost> {
 	 * queued is dropped. Otherwise the move would be echoed straight back to the
 	 * preview. A jump from the outline is not: it is the user moving the caret,
 	 * and the preview should follow it like any other move.
+	 *
+	 * Only a jump from the outline takes the focus. A click in the preview
+	 * leaves it there, so the keys that scroll the preview keep working; the
+	 * caret is waiting where you clicked once you click into the editor.
 	 */
 	revealPosition(line: number, character: number, origin: 'preview' | 'outline' = 'preview'): void {
 		const editor = this.editor
@@ -176,7 +180,9 @@ export class TypstEditorView extends SourceEditorView<TypstEditorHost> {
 			effects: EditorView.scrollIntoView(offset, { y: 'center' }),
 			...(fromPreview ? { annotations: previewOriginatedSelection.of(true) } : {})
 		})
-		editor.focus()
+		if (!fromPreview) {
+			editor.focus()
+		}
 	}
 
 	/**
