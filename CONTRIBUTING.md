@@ -106,7 +106,7 @@ pnpm check:codemirror  # CodeMirror packages accept the versions Obsidian ships
 ```
 
 CI runs `validate:manifest`, `check:codemirror`, `lint`, `typecheck`,
-`test:unit` and the production build on Node 22 and 24, and
+`test:unit` and the production build on Node 22, 24 and 26, and
 `test:integration` against a real Tinymist on Node 24. It does not run
 `pnpm fmt`, so run it before pushing.
 
