@@ -234,17 +234,20 @@ triggers, such as restarting Tinymist.
 
 ## Tooling
 
-- **Package manager:** pnpm. `pnpm-workspace.yaml` allows `esbuild` under
-  `allowBuilds`, because pnpm blocks install scripts by default and esbuild
-  needs its postinstall to place the platform binary.
-- **Bundler:** esbuild, producing a single CommonJS bundle at `dist/main.js`
-  and the stylesheet at `dist/styles.css` from `src/styles.css`, both minified
-  in production. The build also copies `manifest.json`, which stays at the
+- **Package manager:** pnpm.
+- **Toolchain:** [Vite+](https://viteplus.dev)'s `vp` formats, lints, type
+  checks, tests and builds, all configured in `vite.config.ts`.
+- **Bundler:** `vp pack` (tsdown), producing a single CommonJS bundle at
+  `dist/main.js` and the stylesheet at `dist/styles.css` from `src/styles.css`,
+  both minified in production. `dist/` is never cleaned, because the test
+  vault keeps the plugin's `data.json` and Hot Reload's marker there. The build also copies `manifest.json`, which stays at the
   repository root where Obsidian reads it, so `dist/` _is_ the installable
   plugin folder and can be symlinked straight into a vault. The CodeMirror,
-  Lezer, `obsidian`, `electron` and Node builtin modules are externals.
-- **Linting:** oxlint (`pnpm lint`) is the only linter. It runs its own
-  correctness and suspicious rule sets _and_ the `eslint-plugin-obsidianmd`
+  Lezer, `obsidian`, `electron` and Node builtin modules are externals;
+  `codemirror-lang-typst` and `@codemirror/legacy-modes` are bundled.
+- **Linting:** Oxlint (`pnpm lint`, `vp lint`) is the only linter. It runs
+  type-aware: its correctness and suspicious rule sets, typescript-eslint's
+  `no-unsafe-*` rules on `src/` (the ones Obsidian's review reports most), _and_ the `eslint-plugin-obsidianmd`
   review rules, loaded through oxlint's `jsPlugins` support (which is ESLint v9
   compatible) from `scripts/oxlint-obsidianmd.mjs`.
   - Eight obsidianmd rules call `getParserServices()` and need the type
@@ -269,7 +272,7 @@ triggers, such as restarting Tinymist.
   - `ui/sentence-case` is a warning, not an error: it lowercases proper nouns
     and acronyms ("Typst", "PDF", "PATH") that Obsidian's own style guide says
     to capitalize correctly.
-- **Tests:** Vitest. `tests/unit` needs nothing installed; `tests/integration`
+- **Tests:** Vitest, through `vp test`. `tests/unit` needs nothing installed; `tests/integration`
   drives a real Tinymist and skips itself when none is present, unless
   `TINYMIST_REQUIRED=1`.
 
