@@ -2,20 +2,22 @@ import { createRequire } from 'node:module'
 /**
  * `eslint-plugin-obsidianmd`, repackaged so oxlint can run every rule in it.
  *
- * Six of the rules call `getParserServices()` and ask the TypeScript checker
- * about the code: `no-plugin-as-component`, `no-unsupported-api`,
+ * Eight of the rules call `getParserServices()` and ask the TypeScript checker
+ * about the code: `no-await-chainable`, `no-misused-promises`,
+ * `no-plugin-as-component`, `no-unsupported-api`,
  * `no-view-references-in-plugin`, `prefer-create-el`,
  * `prefer-file-manager-trash-file` and `prefer-instanceof`. Oxlint's JS plugin
  * host has no parser services, so those rules throw there. This module builds
  * the services itself: it creates a TypeScript program from `tsconfig.json`
- * and hands the six rules a context whose `sourceCode.parserServices` looks
+ * and hands the eight rules a context whose `sourceCode.parserServices` looks
  * like the one `@typescript-eslint/parser` would have produced. The rules run
  * unmodified. The other rules pass straight through.
  *
- * The program uses the TypeScript the plugin itself depends on (a 5.x release
- * with the classic compiler API), not the project's own compiler. The rules
- * import that same copy, so symbol flags and types stay consistent. The
- * project's native TypeScript has no JS API to offer anyway.
+ * The program uses the TypeScript the plugin itself resolves (a 6.x release
+ * with the classic compiler API, supplied by `.pnpmfile.cjs`), not the
+ * project's own compiler. The rules import that same copy, so symbol flags and
+ * types stay consistent. The project's native TypeScript has no JS API to
+ * offer anyway.
  */
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,8 +26,10 @@ import { commands } from 'eslint-plugin-obsidianmd/dist/lib/rules/commands/index
 import detachLeaves from 'eslint-plugin-obsidianmd/dist/lib/rules/detachLeaves.js'
 import editorDropPaste from 'eslint-plugin-obsidianmd/dist/lib/rules/editorDropPaste.js'
 import hardcodedConfigPath from 'eslint-plugin-obsidianmd/dist/lib/rules/hardcodedConfigPath.js'
+import noAwaitChainable from 'eslint-plugin-obsidianmd/dist/lib/rules/noAwaitChainable.js'
 import noForbiddenElements from 'eslint-plugin-obsidianmd/dist/lib/rules/noForbiddenElements.js'
 import noGlobalThis from 'eslint-plugin-obsidianmd/dist/lib/rules/noGlobalThis.js'
+import noMisusedPromises from 'eslint-plugin-obsidianmd/dist/lib/rules/noMisusedPromises.js'
 import noNodejsModules from 'eslint-plugin-obsidianmd/dist/lib/rules/noNodejsModules.js'
 import noPluginAsComponent from 'eslint-plugin-obsidianmd/dist/lib/rules/noPluginAsComponent.js'
 import noSampleCode from 'eslint-plugin-obsidianmd/dist/lib/rules/noSampleCode.js'
@@ -59,6 +63,7 @@ const ts = createRequire(fileURLToPath(import.meta.resolve('eslint-plugin-obsidi
  * refuses to start under TypeScript 7.
  */
 const RULES = {
+	'commands/check-callback-uses-checking': commands.checkCallbackUsesChecking,
 	'commands/no-command-in-command-id': commands.noCommandInCommandId,
 	'commands/no-command-in-command-name': commands.noCommandInCommandName,
 	'commands/no-default-hotkeys': commands.noDefaultHotkeys,
@@ -74,6 +79,7 @@ const RULES = {
 	'detach-leaves': detachLeaves,
 	'editor-drop-paste': editorDropPaste,
 	'hardcoded-config-path': hardcodedConfigPath,
+	'no-await-chainable': noAwaitChainable,
 	'no-forbidden-elements': noForbiddenElements,
 	'no-global-this': noGlobalThis,
 	'no-plugin-as-component': noPluginAsComponent,
@@ -97,12 +103,15 @@ const RULES = {
 	'rule-custom-message': ruleCustomMessage,
 	'no-nodejs-modules': noNodejsModules,
 	'no-unsupported-api': noUnsupportedApi,
+	'no-misused-promises': noMisusedPromises,
 	'ui/sentence-case': ui.sentenceCase,
 	'ui/sentence-case-json': ui.sentenceCaseJson,
 	'ui/sentence-case-locale-module': ui.sentenceCaseLocaleModule
 }
 
 const TYPE_AWARE_RULES = new Set([
+	'no-await-chainable',
+	'no-misused-promises',
 	'no-plugin-as-component',
 	'no-unsupported-api',
 	'no-view-references-in-plugin',
@@ -184,8 +193,35 @@ function findTsNode(sourceFile, [start, end]) {
 	}
 }
 
-function createParserServices(fileName, text) {
-	const program = programFor(fileName, text)
+/**
+ * Indexes an ESTree AST by source range, for mapping TypeScript nodes back.
+ * A parent is indexed before its children, so where several nodes share a
+ * range the outermost wins.
+ */
+function indexByRange(sourceCode) {
+	const keysOf = (node) => sourceCode.visitorKeys?.[node.type] ?? []
+	const byRange = new Map()
+	const stack = [sourceCode.ast]
+	while (stack.length > 0) {
+		const node = stack.pop()
+		const key = `${node.range[0]}:${node.range[1]}`
+		if (!byRange.has(key)) {
+			byRange.set(key, node)
+		}
+		for (const childKey of keysOf(node)) {
+			const child = node[childKey]
+			for (const item of Array.isArray(child) ? child : [child]) {
+				if (item && typeof item.type === 'string') {
+					stack.push(item)
+				}
+			}
+		}
+	}
+	return byRange
+}
+
+function createParserServices(fileName, sourceCode) {
+	const program = programFor(fileName, sourceCode.text)
 	const sourceFile = program.getSourceFile(fileName)
 	if (!sourceFile) {
 		throw new Error(`${fileName} is not part of the TypeScript program`)
@@ -195,12 +231,22 @@ function createParserServices(fileName, text) {
 		get: (node) => findTsNode(sourceFile, node.range),
 		has: () => true
 	}
+	// Built on first use: only typescript-eslint's own rules, which
+	// `no-misused-promises` wraps, map back.
+	let byRange
+	const tsNodeToESTreeNodeMap = {
+		get(tsNode) {
+			byRange ??= indexByRange(sourceCode)
+			return byRange.get(`${tsNode.getStart(sourceFile)}:${tsNode.end}`)
+		},
+		has(tsNode) {
+			return this.get(tsNode) !== undefined
+		}
+	}
 	return {
 		program,
 		esTreeNodeToTSNodeMap,
-		// The rules never map back. `getParserServices()` only checks this
-		// exists.
-		tsNodeToESTreeNodeMap: new WeakMap(),
+		tsNodeToESTreeNodeMap,
 		getTypeAtLocation: (node) => checker.getTypeAtLocation(esTreeNodeToTSNodeMap.get(node)),
 		getSymbolAtLocation: (node) => checker.getSymbolAtLocation(esTreeNodeToTSNodeMap.get(node)),
 		emitDecoratorMetadata: undefined,
@@ -235,7 +281,7 @@ function withTypeInformation(rule) {
 	return {
 		...rule,
 		create(context) {
-			const parserServices = createParserServices(context.physicalFilename, context.sourceCode.text)
+			const parserServices = createParserServices(context.physicalFilename, context.sourceCode)
 			return rule.create(
 				overlay(context, {
 					sourceCode: overlay(context.sourceCode, { parserServices }),
