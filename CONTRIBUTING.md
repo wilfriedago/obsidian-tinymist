@@ -17,8 +17,9 @@ Security problems go through [SECURITY.md](SECURITY.md) instead, privately.
 
 ## Getting set up
 
-Node 22.12+ and [pnpm](https://pnpm.io), at the version pinned in
-`package.json`'s `packageManager` field.
+Node 22.18+, 24.11+ or 26+ (Vite+'s range, in `package.json`'s `engines`), and
+[pnpm](https://pnpm.io), at the version pinned in `package.json`'s
+`packageManager` field.
 
 ```sh
 git clone https://github.com/wilfriedago/obsidian-tinymist
@@ -112,10 +113,19 @@ CI runs `validate:manifest`, `check:codemirror`, `lint`, `typecheck`,
 `test:integration` against a real Tinymist on Node 24. It does not run
 `pnpm fmt`, so run it before pushing.
 
-Every one of these, except the manifest and CodeMirror checks, is
+Formatting, linting, type checking, tests and the build are
 [Vite+](https://viteplus.dev)'s `vp`: `vp fmt` (Oxfmt), `vp lint` (Oxlint),
 `vp check`, `vp test` (Vitest) and `vp pack` (tsdown). Their settings all live
 in `vite.config.ts`. Tests import from `vite-plus/test`, not `vitest`.
+
+The rest are not `vp`; their scripts are in `package.json`:
+
+- `dev:check` runs `tsc --watch`, because `vp` has no watch mode for type
+  checking.
+- `dev:setup` (and the first half of `dev`) runs `scripts/dev-vault.mjs`, and
+  `dev:hot-reload` runs `scripts/install-hot-reload.mjs`.
+- `validate:manifest` and `check:codemirror` run
+  `scripts/validate-manifest.mjs` and `scripts/check-codemirror.mjs`.
 
 ### How the Obsidian rules run
 
@@ -194,8 +204,10 @@ in the pull request.
 ## Code style
 
 Formatting is [Oxfmt](https://oxc.rs/docs/guide/usage/formatter)'s, configured
-in the `fmt` block of `vite.config.ts`: tabs, single quotes, no semicolons. Run `pnpm fmt:fix`
-before pushing; `pnpm fmt` checks without writing.
+in the `fmt` block of `vite.config.ts`: single quotes, no semicolons, no
+trailing commas, 140 columns. Indentation comes from `.editorconfig`: tabs, but
+two spaces in Markdown, YAML and JSON. Run `pnpm fmt:fix` before pushing;
+`pnpm fmt` checks without writing.
 
 The one thing reviewers will actually push back on is **comments that restate
 the code**. Comments here are for what the code cannot say: why a boundary
