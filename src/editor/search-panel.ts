@@ -236,6 +236,10 @@ class ObsidianSearchPanel implements Panel {
 	}
 
 	mount(): void {
+		// The strip CodeMirror puts top panels in. The stylesheet floats it
+		// only while it holds this panel; CodeMirror removes the strip with
+		// its last panel, so the class never outlives the widget.
+		this.dom.parentElement?.addClass('tinymist-find-panels')
 		this.refreshCount()
 		this.searchInput.focus()
 		this.searchInput.select()

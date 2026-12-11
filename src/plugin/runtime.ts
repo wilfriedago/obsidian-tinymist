@@ -1439,8 +1439,11 @@ export class TypstRuntime {
 	private forEachSourceView(callback: (view: SourceEditorView) => void): void {
 		for (const viewType of [TYPST_EDITOR_VIEW_TYPE, DATA_FILE_EDITOR_VIEW_TYPE]) {
 			for (const leaf of this.app.workspace.getLeavesOfType(viewType)) {
-				if (leaf.view instanceof SourceEditorView) {
-					callback(leaf.view)
+				// The concrete classes rather than `SourceEditorView`: narrowing
+				// to a generic class gives `SourceEditorView<any>`.
+				const view = leaf.view
+				if (view instanceof TypstEditorView || view instanceof DataFileEditorView) {
+					callback(view)
 				}
 			}
 		}
