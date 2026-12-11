@@ -2,6 +2,8 @@ import type { Completion, CompletionContext, CompletionResult } from '@codemirro
 import type { EditorState } from '@codemirror/state'
 import { hoverTooltip, type Tooltip } from '@codemirror/view'
 
+import { Component } from 'obsidian'
+
 import type { Logger } from '../shared/logging'
 import type { TinymistClient } from '../typst/tinymist/client'
 import type { CompletionItem, CompletionList, Hover, TextEdit } from '../typst/tinymist/protocol'
@@ -174,7 +176,14 @@ export function stripSnippetPlaceholders(snippet: string): string {
 /* Hover                                                                      */
 /* -------------------------------------------------------------------------- */
 
-export function createHoverExtension(context: LanguageFeatureContext) {
+export interface HoverContext extends LanguageFeatureContext {
+	/** Renders Markdown into `el` the way Obsidian renders a note. */
+	renderMarkdown(markdown: string, el: HTMLElement, component: Component): Promise<void>
+	/** Opens a file Tinymist resolved, in a new tab or in place of the document. */
+	openLinkedFile(uri: string, newTab: boolean): void
+}
+
+export function createHoverExtension(context: HoverContext) {
 	return hoverTooltip(async (view, pos): Promise<Tooltip | null> => {
 		const client = context.getClient()
 		const uri = context.getDocumentUri()
@@ -194,8 +203,8 @@ export function createHoverExtension(context: LanguageFeatureContext) {
 			return null
 		}
 
-		const text = hoverText(hover)
-		if (!text) {
+		const { markdown, linkedFile } = prepareHover(hoverText(hover))
+		if (!markdown && !linkedFile) {
 			return null
 		}
 
@@ -205,17 +214,98 @@ export function createHoverExtension(context: LanguageFeatureContext) {
 			pos: range?.from ?? pos,
 			end: range?.to ?? pos,
 			above: true,
-			create: () => {
-				// `textContent`, never `innerHTML`: hover content is derived from
-				// the document, which is untrusted input.
+			create: (tooltipView) => {
 				const dom = createDiv({ cls: 'tinymist-hover' })
-				for (const line of text.split('\n')) {
-					dom.createDiv({ cls: 'tinymist-hover-line' }).textContent = line
+				// Obsidian's renderer, never `innerHTML`: hover content comes from
+				// the document, which is untrusted input, and the renderer
+				// sanitizes it the way it sanitizes a note.
+				const component = new Component()
+				component.load()
+				if (markdown) {
+					const body = dom.createDiv({ cls: 'tinymist-hover-body markdown-rendered' })
+					context
+						.renderMarkdown(markdown, body, component)
+						.then(() => tooltipView.requestMeasure())
+						.catch((error: unknown) => {
+							context.logger.debug('Hover rendering failed', error)
+							body.textContent = markdown
+						})
 				}
-				return { dom }
+				if (linkedFile) {
+					const action = dom.createDiv({ cls: 'tinymist-hover-actions' }).createEl('button', {
+						cls: 'tinymist-hover-action',
+						text: 'Open in new tab'
+					})
+					action.addEventListener('click', (event) => {
+						event.preventDefault()
+						context.openLinkedFile(linkedFile, true)
+					})
+				}
+				return { dom, destroy: () => component.unload() }
 			}
 		}
 	})
+}
+
+export interface PreparedHover {
+	/** What is left to render once Tinymist's command links are taken out. */
+	readonly markdown: string
+	/** The file a path hover names, offered as an action of the plugin's own. */
+	readonly linkedFile: string | null
+}
+
+/** A Markdown link to a VS Code command, `[label](command:name?args)`. */
+const COMMAND_LINK = /\[([^\]]*)\]\(command:([\w.-]+)(?:\?([^)\s]*))?\)/g
+
+/**
+ * Takes out the `command:` links Tinymist writes for VS Code, which mean
+ * nothing here and printed their whole percent-encoded URI.
+ *
+ * A path hover ends with `[Open in Tab](command:tinymist.openInternal?…) |
+ * [Open Externally](command:tinymist.openExternal?…)`. The file the first one
+ * names becomes {@link PreparedHover.linkedFile}; the line, and the rule above
+ * it, go. Obsidian has no public API for opening a file in its system app, so
+ * Open Externally is dropped. Any other command link keeps only its label.
+ */
+export function prepareHover(markdown: string): PreparedHover {
+	let linkedFile: string | null = null
+	const lines: string[] = []
+	for (const line of markdown.split('\n')) {
+		if (!line.includes('](command:')) {
+			lines.push(line)
+			continue
+		}
+		const rest = line.replace(COMMAND_LINK, (_link, label: string, command: string, args: string | undefined) => {
+			if (command === 'tinymist.openInternal') {
+				linkedFile ??= commandFileArgument(args)
+				return ''
+			}
+			return command === 'tinymist.openExternal' ? '' : label
+		})
+		// What separated the links is all that is left of an actions line.
+		if (rest.replace(/[\s|]/g, '') !== '') {
+			lines.push(rest)
+		}
+	}
+	// The rule Tinymist puts above the actions, now above nothing.
+	while (lines.length > 0 && /^\s*(---+|\*\*\*+)?\s*$/.test(lines[lines.length - 1] ?? '')) {
+		lines.pop()
+	}
+	return { markdown: lines.join('\n').trim(), linkedFile }
+}
+
+/** The `file:` URI a command link carries as its percent-encoded JSON arguments. */
+function commandFileArgument(args: string | undefined): string | null {
+	if (!args) {
+		return null
+	}
+	try {
+		const parsed: unknown = JSON.parse(decodeURIComponent(args))
+		const first: unknown = Array.isArray(parsed) ? parsed[0] : parsed
+		return typeof first === 'string' && first.startsWith('file:') ? first : null
+	} catch {
+		return null
+	}
 }
 
 export function hoverText(hover: Hover | null): string {

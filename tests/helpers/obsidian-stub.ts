@@ -54,6 +54,10 @@ export class Component {
 	registerDomEvent(): void {}
 }
 
+export const MarkdownRenderer = {
+	render: async (): Promise<void> => {}
+}
+
 export class Scope {
 	register(): void {}
 }

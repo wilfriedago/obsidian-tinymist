@@ -3,6 +3,7 @@ import { Annotation, type Extension, type Transaction } from '@codemirror/state'
 import { EditorView, keymap, type ViewUpdate } from '@codemirror/view'
 
 import { typst_lezer } from 'codemirror-lang-typst/lezer'
+import { MarkdownRenderer } from 'obsidian'
 
 import type { VaultPath } from '../shared/paths'
 import type { TextEdit } from '../typst/tinymist/protocol'
@@ -205,7 +206,12 @@ export class TypstEditorView extends SourceEditorView<TypstEditorHost> {
 				activateOnTyping: true,
 				closeOnBlur: true
 			}),
-			createHoverExtension(this.host),
+			createHoverExtension({
+				...this.host,
+				// Relative links in the hover resolve against this document.
+				renderMarkdown: (markdown, el, component) =>
+					MarkdownRenderer.render(this.app, markdown, el, this.file?.path ?? '', component)
+			}),
 			createFileLinkExtension(this.host),
 			keymap.of(completionKeymap)
 		]

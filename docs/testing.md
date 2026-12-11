@@ -125,7 +125,7 @@ Each line is pass/fail, with the acceptance criterion it comes from.
 - [ ] Hovering the underline shows the compiler message.
 - [ ] Fixing the error clears the underline.
 - [ ] Typing `#fig` offers completions from Tinymist.
-- [ ] Hovering a built-in function shows its signature.
+- [ ] Hovering a built-in function shows its signature and documentation as formatted text: code blocks, headings, and links, with no raw Markdown. A long one scrolls.
 - [ ] **Typst: Format document** reformats the buffer.
 - [ ] Formatting `unformatted.typ` keeps its `#import` line. (A partial-range edit used to delete everything above the first change.)
 - [ ] Undo after formatting restores the document in one step.
@@ -144,6 +144,7 @@ _Linked files_ — in `links.typ`
 - [ ] Mod-click outside a string still adds a cursor, as CodeMirror does.
 - [ ] With the cursor in a path, **Typst: Open linked file** and **Typst: Open linked file in new tab** do what the clicks do; with it elsewhere, neither is offered.
 - [ ] With `links.typ` and `basic.typ` side by side, a Mod-hover in the one without focus underlines its own paths.
+- [ ] Hovering a path shows its file type and an **Open in new tab** link, which opens the file in a new tab; no `command:` link is shown.
 
 **Preview**
 
