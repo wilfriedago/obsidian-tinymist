@@ -107,13 +107,14 @@ All of these run in CI on Node 22 and 24.
 
 oxlint is the only linter. It runs its own rules plus the
 `eslint-plugin-obsidianmd` review rules, loaded through
-`scripts/oxlint-obsidianmd.mjs`. Six of those rules need the TypeScript
+`scripts/oxlint-obsidianmd.mjs`. Eight of those rules need the TypeScript
 checker, which oxlint's JS plugin host does not provide, so that module builds
 a TypeScript program from `tsconfig.json` and gives those rules the parser
 services they expect. That module imports files from inside the plugin's
 `dist/`, which is not a public API, so `eslint-plugin-obsidianmd` is pinned to
 an exact version. When upgrading it, check its rule list against the one in
-that module.
+that module. The plugin needs TypeScript's classic compiler API, which
+TypeScript 7 dropped, so `.pnpmfile.cjs` gives it a TypeScript 6 of its own.
 
 ## Picking something up
 

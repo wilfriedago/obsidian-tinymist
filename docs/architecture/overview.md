@@ -222,13 +222,19 @@ triggers, such as restarting Tinymist.
   correctness and suspicious rule sets _and_ the `eslint-plugin-obsidianmd`
   review rules, loaded through oxlint's `jsPlugins` support (which is ESLint v9
   compatible) from `scripts/oxlint-obsidianmd.mjs`.
-  - Six obsidianmd rules call `getParserServices()` and need the type checker,
-    which oxlint's JS plugin host does not provide: `prefer-instanceof`,
-    `prefer-create-el`, `no-unsupported-api`, `no-view-references-in-plugin`,
-    `no-plugin-as-component`, and `prefer-file-manager-trash-file`. The module
-    builds a TypeScript program from `tsconfig.json` with the TypeScript 5
-    compiler the plugin itself depends on, and hands those rules the parser
-    services `@typescript-eslint/parser` would have. They run on `src/` only.
+  - Eight obsidianmd rules call `getParserServices()` and need the type
+    checker, which oxlint's JS plugin host does not provide:
+    `prefer-instanceof`, `prefer-create-el`, `no-unsupported-api`,
+    `no-view-references-in-plugin`, `no-plugin-as-component`,
+    `prefer-file-manager-trash-file`, `no-await-chainable`, and
+    `no-misused-promises`. The module builds a TypeScript program from
+    `tsconfig.json` with the TypeScript 6 compiler the plugin resolves, and
+    hands those rules the parser services `@typescript-eslint/parser` would
+    have, including the map back from TypeScript nodes to ESTree nodes that
+    `no-misused-promises` uses. They run on `src/` only.
+  - The plugin takes TypeScript as a peer, and TypeScript 7 has no classic
+    compiler API, so `.pnpmfile.cjs` turns that peer (and `typescript-eslint`)
+    into dependencies on TypeScript 6. The project's own compiler stays on 7.
   - The module imports the plugin's rules directly rather than its index,
     because the index also builds ESLint presets that load `typescript-eslint`,
     which refuses to run alongside TypeScript 7.

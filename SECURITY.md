@@ -103,5 +103,7 @@ have code execution on your machine; and the accepted items listed above.
 - `main.js` is a plain esbuild bundle. It is minified, never obfuscated, and
   the full source is in this repository.
 - The plugin does not self-update, and never downloads or updates Tinymist.
-- Runtime dependencies are kept to one: `codemirror-lang-typst`, for syntax
-  highlighting. Dependabot watches it.
+- Runtime dependencies are kept to two, both for syntax highlighting and both
+  bundled into `main.js`: `codemirror-lang-typst` for Typst, and
+  `@codemirror/legacy-modes` for YAML and TOML data files. Everything else
+  from CodeMirror is Obsidian's own copy. Dependabot watches both.
