@@ -209,9 +209,9 @@ triggers, such as restarting Tinymist.
 
 ## Tooling
 
-- **Package manager:** pnpm. `pnpm-workspace.yaml` lists `esbuild` under
-  `onlyBuiltDependencies`, because pnpm 10 blocks install scripts by default and
-  esbuild needs its postinstall to place the platform binary.
+- **Package manager:** pnpm. `pnpm-workspace.yaml` allows `esbuild` under
+  `allowBuilds`, because pnpm blocks install scripts by default and esbuild
+  needs its postinstall to place the platform binary.
 - **Bundler:** esbuild, producing a single CommonJS bundle at `dist/main.js`
   and the stylesheet at `dist/styles.css` from `src/styles.css`, both minified
   in production. The build also copies `manifest.json`, which stays at the

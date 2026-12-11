@@ -8,7 +8,7 @@ pnpm test:unit         # no Tinymist needed
 pnpm test:integration  # drives a real Tinymist
 ```
 
-**174 tests across 12 files.**
+**305 tests across 25 files.**
 
 ### Unit tests — `tests/unit`
 
