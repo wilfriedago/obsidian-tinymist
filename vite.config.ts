@@ -256,11 +256,15 @@ export default defineConfig({
 	},
 
 	fmt: {
-		arrowParens: 'always',
 		ignorePatterns: ['test-vault/.obsidian'],
-		printWidth: 140,
-		sortPackageJson: true,
 		semi: false,
+		arrowParens: 'always',
+		printWidth: 140,
+		singleQuote: true,
+		trailingComma: 'none',
+		sortPackageJson: {
+			sortScripts: true
+		},
 		sortImports: {
 			customGroups: [
 				{
@@ -278,8 +282,6 @@ export default defineConfig({
 				['value-parent', 'value-sibling', 'value-index', 'type-parent', 'type-sibling', 'type-index'],
 				'unknown'
 			]
-		},
-		singleQuote: true,
-		trailingComma: 'none'
+		}
 	}
 })
