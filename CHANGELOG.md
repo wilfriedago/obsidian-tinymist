@@ -7,6 +7,17 @@ and the project uses [semantic versioning](https://semver.org/) in the `x.y.z`
 form Obsidian requires. Entries are written by hand under _Unreleased_; each
 release turns them into its section and its GitHub release notes.
 
+## [Unreleased]
+
+### Fixed
+
+- **Obsidian's plugin review no longer reports warnings for the plugin.**
+  Following a link from a path and refreshing open editors read Tinymist's
+  answers through untyped values; they are now typed throughout. The styles
+  no longer use `!important`, `:has()`, or `display: contents`: the editor's
+  side padding, the floating find widget, and its replace row look and behave
+  as before.
+
 ## [0.7.0](https://github.com/wilfriedago/obsidian-tinymist/compare/0.6.0...0.7.0) (2026-12-11)
 
 ### Added
