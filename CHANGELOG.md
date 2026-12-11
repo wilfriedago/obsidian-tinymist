@@ -7,6 +7,29 @@ and the project uses [semantic versioning](https://semver.org/) in the `x.y.z`
 form Obsidian requires. Entries are written by hand under _Unreleased_; each
 release turns them into its section and its GitHub release notes.
 
+## [0.7.0](https://github.com/wilfriedago/obsidian-tinymist/compare/0.6.0...0.7.0) (2026-12-11)
+
+
+### Added
+
+* add a document outline for Typst files ([#78](https://github.com/wilfriedago/obsidian-tinymist/issues/78)) ([660fe6a](https://github.com/wilfriedago/obsidian-tinymist/commit/660fe6aa447433c26d3f039549a6b91e00a2cf51)), closes [#29](https://github.com/wilfriedago/obsidian-tinymist/issues/29)
+* add a Focus preview command for reading the preview from the keyboard ([#77](https://github.com/wilfriedago/obsidian-tinymist/issues/77)) ([6ce06d4](https://github.com/wilfriedago/obsidian-tinymist/commit/6ce06d4cb79adccc927fcfcd73533044e7ef350e)), closes [#35](https://github.com/wilfriedago/obsidian-tinymist/issues/35)
+* build the find panel from Obsidian's own search-bar markup ([#80](https://github.com/wilfriedago/obsidian-tinymist/issues/80)) ([61f1566](https://github.com/wilfriedago/obsidian-tinymist/commit/61f1566e38e69ebeb517e360f98369007517358a))
+* create Typst and data files from the quick switcher ([#74](https://github.com/wilfriedago/obsidian-tinymist/issues/74)) ([bf42da3](https://github.com/wilfriedago/obsidian-tinymist/commit/bf42da366a8e1cc758f928377778e1d065f71606)), closes [#64](https://github.com/wilfriedago/obsidian-tinymist/issues/64)
+* explain when another plugin already opens .typ ([#76](https://github.com/wilfriedago/obsidian-tinymist/issues/76)) ([1d2793c](https://github.com/wilfriedago/obsidian-tinymist/commit/1d2793cb66d330993c071746c8f81d5b7bf1e4ef)), closes [#31](https://github.com/wilfriedago/obsidian-tinymist/issues/31)
+* float the find widget and add a replace toggle ([#82](https://github.com/wilfriedago/obsidian-tinymist/issues/82)) ([ff3a67c](https://github.com/wilfriedago/obsidian-tinymist/commit/ff3a67cdfa16edbc50d4984ab574168470232002))
+* focus the preview when its tab is clicked ([#83](https://github.com/wilfriedago/obsidian-tinymist/issues/83)) ([d92f5d6](https://github.com/wilfriedago/obsidian-tinymist/commit/d92f5d6ca467124d684832ff2b773c7db7a2bdba))
+* highlight whole-word occurrences of the selection ([#81](https://github.com/wilfriedago/obsidian-tinymist/issues/81)) ([19eeae0](https://github.com/wilfriedago/obsidian-tinymist/commit/19eeae0f19827a1fb4d69834ce158f65588031a4))
+* open a linked file with Mod-click, in a new tab with Mod-Shift-click ([#44](https://github.com/wilfriedago/obsidian-tinymist/issues/44)) ([41c5e8e](https://github.com/wilfriedago/obsidian-tinymist/commit/41c5e8e97de9693c47f42289d7dd1da55aa0ff20))
+
+
+### Fixed
+
+* compile and preview chapters through the project's main document ([#45](https://github.com/wilfriedago/obsidian-tinymist/issues/45)) ([25be7be](https://github.com/wilfriedago/obsidian-tinymist/commit/25be7beb84e0838dfc76bdf5051372190d265f0b))
+* keep the preview's place when its theme changes ([#72](https://github.com/wilfriedago/obsidian-tinymist/issues/72)) ([cc4e6a4](https://github.com/wilfriedago/obsidian-tinymist/commit/cc4e6a43295be96769e9f51d469ca1114597d781))
+* keep Tinymist's executable and project root inside the vault ([#43](https://github.com/wilfriedago/obsidian-tinymist/issues/43)) ([4f078cf](https://github.com/wilfriedago/obsidian-tinymist/commit/4f078cf3d18b3e97707a22fc2de3483d5a383176))
+* render hovers as Markdown, and offer Open in new tab for paths ([#71](https://github.com/wilfriedago/obsidian-tinymist/issues/71)) ([5c8838b](https://github.com/wilfriedago/obsidian-tinymist/commit/5c8838b0a5d808fa37397ce15e51e583bee8b526)), closes [#33](https://github.com/wilfriedago/obsidian-tinymist/issues/33)
+
 ## [Unreleased]
 
 ### Added
