@@ -245,7 +245,12 @@ export const TINYMIST_NOTIFICATION = {
 	previewScrollSource: 'tinymist/preview/scrollSource',
 	/** A preview task has ended and its client state should be torn down. */
 	previewDispose: 'tinymist/preview/dispose',
-	/** Document outline updates for the active preview. */
+	/**
+	 * The rendered document's headings, sent by a preview while its frontend
+	 * is connected. Not consumed: its entries carry page positions and opaque
+	 * span ids rather than source lines, so the outline view reads
+	 * `textDocument/documentSymbol` instead (see `typst/outline/outline.ts`).
+	 */
 	documentOutline: 'tinymist/documentOutline'
 } as const
 

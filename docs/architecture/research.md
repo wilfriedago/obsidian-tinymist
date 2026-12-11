@@ -125,12 +125,12 @@ Commands this plugin relies on, all verified present:
 
 Notifications the plugin subscribes to:
 
-| Notification                    | Payload                                 | Use                    |
-| ------------------------------- | --------------------------------------- | ---------------------- |
-| `tinymist/compileStatus`        | `{status, path, pageCount, wordsCount}` | Status bar, word count |
-| `tinymist/preview/scrollSource` | `{filepath, start, end}`                | Preview → source       |
-| `tinymist/preview/dispose`      | `{taskId}`                              | Tear down client state |
-| `tinymist/documentOutline`      | outline tree                            | Not consumed yet       |
+| Notification                    | Payload                                 | Use                                          |
+| ------------------------------- | --------------------------------------- | -------------------------------------------- |
+| `tinymist/compileStatus`        | `{status, path, pageCount, wordsCount}` | Status bar, word count                       |
+| `tinymist/preview/scrollSource` | `{filepath, start, end}`                | Preview → source                             |
+| `tinymist/preview/dispose`      | `{taskId}`                              | Tear down client state                       |
+| `tinymist/documentOutline`      | `{items}` with page positions           | Not consumed; see `typst/outline/outline.ts` |
 
 ### Diagnostics are published only for documents that have problems
 
@@ -342,6 +342,8 @@ Consequences, which are honest costs rather than oversights:
 - Obsidian's find bar does not reach the view; CodeMirror's own search panel is
   registered in its place.
 - Obsidian Markdown features (backlinks, tags, outline) do not apply to `.typ`.
+  The outline is replaced by a view of the plugin's own; see
+  `src/outline/typst-outline-view.ts` for why the core Outline cannot be fed.
 
 ---
 

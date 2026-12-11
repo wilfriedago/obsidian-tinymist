@@ -124,6 +124,7 @@ your source. Everything else lives in the command palette:
 | **Typst: Create new BibLaTeX file**    | Add a `.bib` file where new notes go                                                        |
 | **Typst: Create new Hayagriva file**   | Add a Hayagriva `.yml` file where new notes go                                              |
 | **Typst: Show project root**           | Which folder this document compiles against, and which file when it is part of a larger one |
+| **Typst: Show document outline**       | The document's headings, in the sidebar                                                     |
 | **Typst: Restart language server**     | Restart Tinymist                                                                            |
 
 No default hotkeys are set, so nothing collides with yours. Bind your own under
@@ -381,7 +382,9 @@ Then [open an issue](https://github.com/wilfriedago/obsidian-tinymist/issues/new
 - Obsidian's own find bar does not reach the Typst editor. **Ctrl/Cmd+F** opens
   one built to look and work like it, with match case, regular expression, and
   whole word options added.
-- Markdown features — backlinks, tags, the outline — do not apply to `.typ`.
+- Markdown features — backlinks and tags — do not apply to `.typ`. Obsidian's
+  own Outline does not either; **Show document outline** opens a Typst outline
+  in its place.
 - Only one plugin can own the `.typ` extension. Do not enable another Typst
   editor plugin in the same vault.
 - Bibliographies and data files are highlighted, but offer no completion.

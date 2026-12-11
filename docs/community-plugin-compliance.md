@@ -121,6 +121,7 @@ Every resource the plugin acquires, and where it is released.
 | Commands                       | `addCommand`              | Obsidian, on unload                                                   |
 | CodeMirror `EditorView`        | `TypstEditorView.onOpen`  | `destroy()` in `onClose`                                              |
 | Editor debounce timers         | On change/cursor move     | `cancelTimers` in `onClose`                                           |
+| Outline refresh timer          | `documentChanged`         | `cancelRefresh` in `onClose` and on retarget                          |
 | Preview iframe                 | `TypstPreviewView.render` | Navigated to `about:blank` and removed in `teardownFrame`             |
 | Preview server task            | `PreviewController.start` | `stop()` from the view's `onClose`; `forgetAll` on unload             |
 | Open document registrations    | `DocumentSession.open`    | `close` per document; `closeAll` on unload                            |

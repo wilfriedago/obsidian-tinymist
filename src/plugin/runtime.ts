@@ -4,6 +4,7 @@ import { DataFileEditorView, DATA_FILE_EDITOR_VIEW_TYPE } from '../editor/data-f
 import { requestFormattingEdits } from '../editor/language-features'
 import { SourceEditorView } from '../editor/source-editor-view'
 import { TypstEditorView, TYPST_EDITOR_VIEW_TYPE } from '../editor/typst-editor-view'
+import { TypstOutlineView, TYPST_OUTLINE_VIEW_TYPE } from '../outline/typst-outline-view'
 import { resolveDesktopHost, type DesktopHost } from '../platform/desktop'
 import { PreviewController, type PreviewSession } from '../preview/preview-controller'
 import {
@@ -20,6 +21,7 @@ import { extensionOf, fileUriToAbsolutePath, absoluteToVaultPath, type VaultPath
 import { PdfExporter, announceExport } from '../typst/compiler/export'
 import { DiagnosticsStore } from '../typst/diagnostics/store'
 import { DocumentSession } from '../typst/documents/session'
+import { requestOutline, type OutlineHeading } from '../typst/outline/outline'
 import { resolveMainDocument, type MainDocumentSource } from '../typst/project/main-document'
 import { describeProject, resolveProject, vaultFileSystem, type TypstProject } from '../typst/project/project'
 import type { TinymistClient } from '../typst/tinymist/client'
@@ -86,6 +88,12 @@ export class TypstRuntime {
 	private startupError: TypstError | null = null
 	/** Disposers for notification subscriptions bound to the current client. */
 	private clientSubscriptions: (() => void)[] = []
+	/**
+	 * The document outline views show: the Typst editor the user was last in.
+	 * Kept here rather than read off the workspace when needed, because by the
+	 * time an outline asks, the focus is usually on the outline itself.
+	 */
+	private outlineTarget: VaultPath | null = null
 	/** Extensions this plugin opens, as opposed to ones another plugin got first. */
 	private readonly extensions: ExtensionClaims
 	/** Conflicts found since the last notice, so one notice covers all of them. */
@@ -176,10 +184,14 @@ export class TypstRuntime {
 			getDiagnostics: (vaultPath: VaultPath) => (this.settings.showDiagnostics ? this.diagnostics.get(vaultPath) : []),
 			onDocumentChanged: (vaultPath: VaultPath, text: string) => {
 				this.session?.change(vaultPath, text)
+				this.forEachOutline((view) => view.documentChanged(vaultPath))
 			},
 			onDocumentClosed: (vaultPath: VaultPath) => {
 				this.session?.close(vaultPath)
 				this.diagnostics.clear(vaultPath)
+				if (this.outlineTarget === vaultPath) {
+					this.setOutlineTarget(null)
+				}
 			}
 		}
 
@@ -228,6 +240,17 @@ export class TypstRuntime {
 					previewStartsPinned: () => !this.settings.previewFollowsActiveDocument,
 					openSource: (vaultPath) => this.openSource(vaultPath),
 					describeCompileProblem: (vaultPath) => this.describeCompileProblem(vaultPath)
+				})
+		)
+
+		this.plugin.registerView(
+			TYPST_OUTLINE_VIEW_TYPE,
+			(leaf: WorkspaceLeaf) =>
+				new TypstOutlineView(leaf, {
+					logger: this.logger.child('outline'),
+					currentDocument: () => this.outlineTarget,
+					requestOutline: (vaultPath) => this.requestOutline(vaultPath),
+					revealHeading: (vaultPath, heading) => this.revealHeading(vaultPath, heading)
 				})
 		)
 
@@ -316,10 +339,11 @@ export class TypstRuntime {
 
 	private registerWorkspaceEvents(): void {
 		this.plugin.registerEvent(
-			this.app.workspace.on('active-leaf-change', () => {
+			this.app.workspace.on('active-leaf-change', (leaf) => {
 				this.updateStatusBar()
 				void this.syncFollowingPreviews()
 				this.syncPinnedMain()
+				this.syncOutlineTarget(leaf)
 			})
 		)
 
@@ -329,6 +353,7 @@ export class TypstRuntime {
 			this.app.workspace.on('file-open', (file) => {
 				void this.syncFollowingPreviews()
 				this.syncPinnedMain()
+				this.syncOutlineTarget(this.app.workspace.getMostRecentLeaf())
 				// The tab Obsidian opens for a renamed file can finish loading
 				// after the rename did, too late for the reopen that follows it.
 				if (file && this.retypedFiles.has(file)) {
@@ -437,6 +462,9 @@ export class TypstRuntime {
 		} else {
 			this.session?.close(oldPath)
 		}
+		if (this.outlineTarget === oldPath) {
+			this.setOutlineTarget(extensionOf(newPath) === TYPST_EXTENSION ? newPath : null)
+		}
 		// Tinymist does not retract diagnostics for a URI it stops seeing.
 		this.diagnostics.clear(oldPath)
 	}
@@ -520,6 +548,11 @@ export class TypstRuntime {
 		this.compiledPath = null
 		this.syncPinnedMain()
 		this.updateStatusBar()
+		// After `attach`, so the documents are open on the new server before
+		// their outline is asked for.
+		this.forEachOutline((view) => {
+			void view.refresh()
+		})
 	}
 
 	private disposeClientSubscriptions(): void {
@@ -628,15 +661,28 @@ export class TypstRuntime {
 			return false
 		}
 
+		return await this.revealInEditor(vaultPath, line, character, 'preview')
+	}
+
+	/**
+	 * Puts the caret at a position in a document's editor, opening the
+	 * document first if no tab shows it.
+	 */
+	private async revealInEditor(vaultPath: VaultPath, line: number, character: number, origin: 'preview' | 'outline'): Promise<boolean> {
 		const open = this.findEditorFor(vaultPath)
 		if (open) {
-			open.revealPosition(line, character)
+			// From the outline the sidebar has the focus, and the editor's tab
+			// may not be the one in front.
+			if (origin === 'outline') {
+				this.app.workspace.setActiveLeaf(open.leaf, { focus: true })
+			}
+			open.revealPosition(line, character, origin)
 			return true
 		}
 
 		await this.openSource(vaultPath)
 		const opened = this.findEditorFor(vaultPath)
-		opened?.revealPosition(line, character)
+		opened?.revealPosition(line, character, origin)
 		return opened !== null
 	}
 
@@ -663,6 +709,9 @@ export class TypstRuntime {
 		// Register the buffer first so nothing is lost if the server is slow.
 		session.open(vaultPath, text)
 		this.updateStatusBar()
+		if (this.activeEditor()?.vaultPath === vaultPath) {
+			this.setOutlineTarget(vaultPath)
+		}
 
 		try {
 			await this.ensureServer()
@@ -1076,6 +1125,24 @@ export class TypstRuntime {
 		}
 	}
 
+	/**
+	 * Shows the Typst outline in the right sidebar, where Obsidian's own
+	 * Outline goes, reusing the leaf when one is already open.
+	 */
+	async openOutline(): Promise<void> {
+		const existing = this.app.workspace.getLeavesOfType(TYPST_OUTLINE_VIEW_TYPE)[0]
+		if (existing) {
+			await this.app.workspace.revealLeaf(existing)
+			return
+		}
+		const leaf = this.app.workspace.getRightLeaf(false)
+		if (!leaf) {
+			return
+		}
+		await leaf.setViewState({ type: TYPST_OUTLINE_VIEW_TYPE, active: true })
+		await this.app.workspace.revealLeaf(leaf)
+	}
+
 	/** Reveals the source document for a preview, reusing an open tab. */
 	async openSource(vaultPath: VaultPath): Promise<void> {
 		const file = this.app.vault.getFileByPath(vaultPath)
@@ -1269,6 +1336,60 @@ export class TypstRuntime {
 	private forEachPreviewView(callback: (view: TypstPreviewView) => void): void {
 		for (const leaf of this.app.workspace.getLeavesOfType(TYPST_PREVIEW_VIEW_TYPE)) {
 			if (leaf.view instanceof TypstPreviewView) {
+				callback(leaf.view)
+			}
+		}
+	}
+
+	/* ---------------------------------------------------------------------- */
+	/* Outline                                                                */
+	/* ---------------------------------------------------------------------- */
+
+	/**
+	 * Decides what the outline shows after the focus moves, the way Obsidian's
+	 * Outline does for notes: a Typst editor is followed, and any other file
+	 * in the main area clears it. Focus moving to a sidebar, the outline
+	 * itself included, or to a Typst preview changes nothing, so the outline
+	 * can be used without losing the document it is showing.
+	 */
+	private syncOutlineTarget(leaf: WorkspaceLeaf | null): void {
+		const view = leaf?.view
+		if (view instanceof TypstEditorView) {
+			this.setOutlineTarget(view.vaultPath)
+			return
+		}
+		if (!leaf || leaf.getRoot() !== this.app.workspace.rootSplit || view instanceof TypstPreviewView) {
+			return
+		}
+		this.setOutlineTarget(null)
+	}
+
+	private setOutlineTarget(vaultPath: VaultPath | null): void {
+		this.outlineTarget = vaultPath
+		this.forEachOutline((view) => view.follow(vaultPath))
+	}
+
+	private async requestOutline(vaultPath: VaultPath): Promise<OutlineHeading[] | null> {
+		const client = this.manager?.getClient()
+		const session = this.session
+		if (!client || !session) {
+			return null
+		}
+		return await requestOutline(client, session.uriFor(vaultPath))
+	}
+
+	private async revealHeading(vaultPath: VaultPath, heading: OutlineHeading): Promise<void> {
+		try {
+			await this.revealInEditor(vaultPath, heading.position.line, heading.position.character, 'outline')
+		} catch (error) {
+			this.reportError(error)
+		}
+	}
+
+	/** Every outline view that has been constructed; a deferred one reads the target when it opens. */
+	private forEachOutline(callback: (view: TypstOutlineView) => void): void {
+		for (const leaf of this.app.workspace.getLeavesOfType(TYPST_OUTLINE_VIEW_TYPE)) {
+			if (leaf.view instanceof TypstOutlineView) {
 				callback(leaf.view)
 			}
 		}

@@ -62,17 +62,18 @@ the plugin's assumptions were wrong until a real binary corrected them (see
 
 A throwaway vault. Never point the plugin at a real one during development.
 
-| Path                                | Covers                                                                         |
-| ----------------------------------- | ------------------------------------------------------------------------------ |
-| `basic.typ`                         | Valid document; the happy path                                                 |
-| `errors.typ`                        | Semantic errors; diagnostics must appear                                       |
-| `syntax-error.typ`                  | A parse error, which Typst reports alone                                       |
-| `imports.typ`, `imports/shared.typ` | Multi-file resolution with no `typst.toml`                                     |
-| `links.typ`                         | A path of every kind Mod-click follows                                         |
-| `project/`                          | `typst.toml`, template, bibliography, image asset — per-project root detection |
-| `project/chapters/background.typ`   | A chapter that compiles only through `project/main.typ`                        |
-| `hayagriva/`                        | A document citing a Hayagriva `.yml` bibliography                              |
-| `pdf/existing.pdf`                  | A PDF predating the plugin; must open in Obsidian's own viewer                 |
+| Path                                | Covers                                                                          |
+| ----------------------------------- | ------------------------------------------------------------------------------- |
+| `basic.typ`                         | Valid document; the happy path                                                  |
+| `errors.typ`                        | Semantic errors; diagnostics must appear                                        |
+| `syntax-error.typ`                  | A parse error, which Typst reports alone                                        |
+| `imports.typ`, `imports/shared.typ` | Multi-file resolution with no `typst.toml`                                      |
+| `links.typ`                         | A path of every kind Mod-click follows                                          |
+| `project/`                          | `typst.toml`, template, bibliography, image asset — per-project root detection  |
+| `project/chapters/background.typ`   | A chapter that compiles only through `project/main.typ`                         |
+| `hayagriva/`                        | A document citing a Hayagriva `.yml` bibliography                               |
+| `outline.typ`                       | Nested headings, a skipped level, a heading in a block, and non-heading symbols |
+| `pdf/existing.pdf`                  | A PDF predating the plugin; must open in Obsidian's own viewer                  |
 
 Each fixture's behaviour was confirmed with the real compiler.
 
@@ -216,6 +217,22 @@ _Following the active document_
 - [ ] Pin one preview and let another follow, both on the same document: moving the follower off it leaves the pinned one rendering (`pgrep -f "tinymist"` still shows its server).
 - [ ] Switching documents ten times leaves one preview server behind, not ten.
 - [ ] Switching away _while a preview is still starting_ also leaves one: flip between two documents as fast as the status line will let you, then count with `pgrep -f "tinymist"`.
+
+**Outline**
+
+- [ ] With `outline.typ` open, **Typst: Show document outline** opens **Typst outline** in the right sidebar, beside Obsidian's own Outline.
+- [ ] It lists Introduction › Background with \*markup\* › Deep › Deeper, Methods › Inside a block › A skipped level, and Conclusion, nested in that shape. `#let` names, the `<methods>` label, and the `#heading(...)` call are not listed.
+- [ ] Clicking a heading puts the caret on it in the editor, scrolls it into view, and focuses the editor; with a preview open, the preview scrolls to it too.
+- [ ] Clicking the arrow beside a heading folds and unfolds it without moving the caret.
+- [ ] Adding `== New section` updates the outline within about half a second of the last key, without saving and without taking focus from the editor.
+- [ ] A fold survives typing elsewhere in the document.
+- [ ] Switching to `basic.typ` shows its outline; switching to a Markdown note shows "Open a Typst document to see its outline."; clicking into the outline or a preview keeps the last Typst document.
+- [ ] Renaming `outline.typ` while it is shown keeps the outline.
+- [ ] A document with no headings says "No headings in this document."
+- [ ] Keyboard: Tab reaches the tree as one stop; Up/Down move, Home/End jump, Right unfolds then steps in, Left folds then steps out, Enter and Space jump to the heading. The focused heading has a visible ring.
+- [ ] The tree's indentation, guides, hover, and fold arrows match Obsidian's Outline in a light and a dark theme.
+- [ ] The outline restores after restarting Obsidian, and shows the active document once one is focused.
+- [ ] After `pkill -f "tinymist lsp"`, the outline keeps its headings, and updates again once Tinymist is back.
 
 **Projects**
 

@@ -18,7 +18,8 @@ accessibility evaluation. What it works toward:
 - **Everything works from the keyboard.** The plugin's actions are commands,
   so the command palette reaches them, and you can give any of them a hotkey:
   open, toggle, or focus the preview, export a PDF, format, open a linked
-  file, create a file, or restart Tinymist. The exceptions are listed under
+  file, show the outline, create a file, or restart Tinymist. The exceptions
+  are listed under
   [Known limitations](#known-limitations).
 - **The plugin follows your Obsidian setup.** Colors, fonts, and font sizes come
   from Obsidian's theme variables, so a high-contrast theme, a larger font, or a
@@ -142,7 +143,9 @@ year. If maintenance moves to someone else, this section will name them.
   underline and the gutter marker show where the error is, but no keyboard
   command opens the message yet.
 - **Obsidian's outline, backlinks, and tags do not work for `.typ` files.**
-  A document outline is on the [roadmap](ROADMAP.md#document-outline).
+  **Show document outline** opens the plugin's own outline instead, which is a
+  keyboard-operable tree: one tab stop, arrow keys to move and fold, and Enter
+  to jump to a heading.
 
 ## Feedback and improvements
 
