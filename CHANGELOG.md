@@ -30,6 +30,21 @@ release turns them into its section and its GitHub release notes.
   click outside the preview gives the focus back to Obsidian. Part of
   [#35](https://github.com/wilfriedago/obsidian-tinymist/issues/35).
 
+### Changed
+
+- **Find and replace looks like a note's.** In Typst, bibliography, YAML, and
+  TOML files, **Ctrl/Cmd+F** used to open CodeMirror's plain grey panel, with
+  text buttons and checkboxes that ignored the theme. It is now built the way
+  Obsidian builds a Markdown note's search bar, so your theme, community themes
+  included, draws it the same way: icon buttons for previous, next, find all,
+  replace, and replace all, a "3 / 12" match count, and the current match
+  ringed in your accent colour. Match case, regular expressions, and whole
+  words are icon toggles beside the search field. The keys follow a note too:
+  Enter and Shift+Enter move between matches, Enter in the replace field
+  replaces, Alt+Enter selects every match, Ctrl/Cmd+Alt+Enter replaces them
+  all, and Escape closes the bar and returns to the text. Replace opens with
+  **Cmd+Option+F** on macOS and **Ctrl+H** elsewhere, as in a note.
+
 ### Fixed
 
 - **Hover answers for the editor it is in.** With two Typst documents side by
