@@ -182,6 +182,7 @@ _Following the active document_
 - [ ] **Typst: Show project root** reports `project (typst.toml)`.
 - [ ] For `basic.typ` it reports the file's own folder.
 - [ ] Setting the strategy to "Always the vault root" changes the answer and restarts the server.
+- [ ] With the strategy on "A folder I choose" and `customProjectRoot` edited to `../../outside` in `data.json`, **Typst: Show project root** reports `outside` inside the vault, not a folder beside it.
 
 **PDF — the conflict check**
 
@@ -197,6 +198,7 @@ _Following the active document_
 
 - [ ] With a bad executable path set, the status bar shows **Typst: unavailable** and clicking it explains why.
 - [ ] Clearing the path recovers via PATH.
+- [ ] On Windows, with the executable left as `tinymist` and a copy of some other program saved as `tinymist.exe` at the vault's root, the real Tinymist still starts and the status bar reaches **Typst: ready**.
 - [ ] `pkill -f "tinymist lsp"` → the status bar shows **Typst: disconnected**, the plugin restarts it, and editing resumes.
 - [ ] Unsaved edits survive that restart.
 - [ ] **Typst: Restart language server** works from the palette and from settings.
