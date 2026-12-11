@@ -28,6 +28,10 @@ release turns them into its section and its GitHub release notes.
 - **Hover answers for the editor it is in.** With two Typst documents side by
   side, hovering in the one without focus asked Tinymist about the focused
   one.
+- **Hovers read as formatted text.** Tinymist's hovers showed their Markdown
+  raw, and a path's hover ended in two long `command:` links that did nothing.
+  Hovers now render the way a note does, and a path's hover offers **Open in
+  new tab** instead.
 
 ### Security
 

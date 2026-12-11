@@ -153,13 +153,52 @@
 
 .tinymist-hover {
 	max-width: 40em;
-	padding: var(--size-4-2);
+	padding: var(--size-4-2) var(--size-4-3);
 	font-size: var(--font-ui-small);
+}
+
+/* A function's hover is its whole documentation page. */
+.tinymist-hover-body {
+	max-height: 24em;
+	overflow-y: auto;
+}
+
+.tinymist-hover-body > :first-child {
+	margin-top: 0;
+}
+
+.tinymist-hover-body > :last-child {
+	margin-bottom: 0;
+}
+
+.tinymist-hover-body pre {
+	margin: var(--size-4-1) 0;
 	white-space: pre-wrap;
 }
 
-.tinymist-hover-line {
-	line-height: var(--line-height-tight);
+.tinymist-hover-actions {
+	margin-top: var(--size-4-2);
+}
+
+.tinymist-hover-body:empty + .tinymist-hover-actions {
+	margin-top: 0;
+}
+
+/* A link, not a button: it sits in running text like the hover's own links. */
+.tinymist-hover-action {
+	height: auto;
+	padding: 0;
+	border: none;
+	background: none;
+	box-shadow: none;
+	color: var(--link-color);
+	font-size: inherit;
+	cursor: pointer;
+}
+
+.tinymist-hover-action:hover {
+	background: none;
+	text-decoration: underline;
 }
 
 /* A path that Mod-click will open, while the modifier is held. */

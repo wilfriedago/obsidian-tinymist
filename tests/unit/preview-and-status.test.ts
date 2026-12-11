@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { hoverText, stripSnippetPlaceholders } from '../../src/editor/language-features'
+import { hoverText, prepareHover, stripSnippetPlaceholders } from '../../src/editor/language-features'
 import { describeWordCount, presentStatus } from '../../src/plugin/status-bar'
 import { PreviewController, taskIdFor } from '../../src/preview/preview-controller'
 import { shouldRetargetPreview } from '../../src/preview/typst-preview-view'
@@ -378,6 +378,35 @@ describe('snippet and hover conversion', () => {
 		expect(hoverText({ contents: { kind: 'markdown', value: 'md' } })).toBe('md')
 		expect(hoverText({ contents: ['a', { kind: 'markdown', value: 'b' }] })).toBe('a\nb')
 		expect(hoverText(null)).toBe('')
+	})
+})
+
+describe('prepareHover', () => {
+	const file = 'file:///vault/project/assets/diagram.svg'
+	const encoded = encodeURIComponent(JSON.stringify([file]))
+	// A path hover, as Tinymist 0.15.8 writes it.
+	const pathHover = `A \`Image\` file.\n\n---\n\n[Open in Tab](command:tinymist.openInternal?${encoded}) | [Open Externally](command:tinymist.openExternal?${encoded})`
+
+	it('turns the command links of a path hover into the file to open', () => {
+		expect(prepareHover(pathHover)).toEqual({ markdown: 'A `Image` file.', linkedFile: file })
+	})
+
+	it('leaves ordinary links and rules alone', () => {
+		const docs =
+			'```typc\nlet image(source: [image]);\n```\n\n---\n\nA raster or vector graphic.\n\n---\n\n[Open docs](https://typst.app/docs/reference/visualize/image/)'
+		expect(prepareHover(docs)).toEqual({ markdown: docs, linkedFile: null })
+	})
+
+	it('keeps only the label of a command link it does not know', () => {
+		expect(prepareHover('See [the outline](command:tinymist.showOutline?%5B%5D) for more.')).toEqual({
+			markdown: 'See the outline for more.',
+			linkedFile: null
+		})
+	})
+
+	it('offers no file when the arguments are not a file URI', () => {
+		expect(prepareHover('A file.\n\n[Open in Tab](command:tinymist.openInternal?%5B42%5D)').linkedFile).toBeNull()
+		expect(prepareHover('A file.\n\n[Open in Tab](command:tinymist.openInternal?%ZZ)').linkedFile).toBeNull()
 	})
 })
 
