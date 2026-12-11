@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { hoverText, stripSnippetPlaceholders } from '../../src/editor/language-features'
+import { hoverText, prepareHover, stripSnippetPlaceholders } from '../../src/editor/language-features'
 import { describeWordCount, presentStatus } from '../../src/plugin/status-bar'
 import { PreviewController, taskIdFor } from '../../src/preview/preview-controller'
-import { shouldRetargetPreview } from '../../src/preview/typst-preview-view'
+import { previewReconnect, shouldRetargetPreview } from '../../src/preview/typst-preview-view'
 import { LogSink, Logger } from '../../src/shared/logging'
 import { TinymistClient, type ClientTransport } from '../../src/typst/tinymist/client'
 import { JSONRPC_VERSION, TINYMIST_COMMAND, type RequestMessage } from '../../src/typst/tinymist/protocol'
@@ -69,6 +69,7 @@ describe('taskIdFor', () => {
 
 describe('PreviewController', () => {
 	const startResult = { dataPlanePort: 51285, staticServerPort: 51285, isPrimary: true }
+	const options = { refreshOnType: true, partialRendering: true, invertColors: 'never' as const }
 
 	it('starts a task and exposes a loopback URL', async () => {
 		const { client } = scriptedClient({ [TINYMIST_COMMAND.startPreview]: startResult })
@@ -190,8 +191,11 @@ describe('PreviewController', () => {
 			invertColors: 'never' as const
 		})
 		expect(c.vaultPathForTask(session.taskId)).toBe('a.typ')
-		c.forgetTask(session.taskId)
+		// The runtime re-pins after a primary task goes, so it needs to know which it was.
+		expect(c.forgetTask(session.taskId)).toMatchObject({ vaultPath: 'a.typ', isPrimary: true })
 		expect(c.getSession('a.typ')).toBeNull()
+		expect(c.holdsCompiler()).toBe(false)
+		expect(c.forgetTask(session.taskId)).toBeNull()
 	})
 
 	it('does not scroll a document that has no preview', async () => {
@@ -255,6 +259,84 @@ describe('PreviewController', () => {
 		expect((restartArgs ?? []).join(' ')).toContain('--invert-colors always')
 	})
 
+	it('tracks whether the task has rendered anything yet', async () => {
+		const { client } = scriptedClient({ [TINYMIST_COMMAND.startPreview]: startResult })
+		const c = controller()
+		const starting = c.start(client, 'main.typ', '/v/main.typ', options)
+		// The task's first compile can report before the start command replies.
+		expect(c.renderState('main.typ')).toBe('pending')
+		expect(c.noteCompile('main.typ', false)).toBe(true)
+		await starting
+
+		expect(c.renderState('main.typ')).toBe('failing')
+		expect(c.noteCompile('main.typ', false)).toBe(false)
+		expect(c.noteCompile('main.typ', true)).toBe(true)
+		expect(c.renderState('main.typ')).toBe('rendered')
+		// A later failure leaves the last good render on screen.
+		expect(c.noteCompile('main.typ', false)).toBe(false)
+		expect(c.renderState('main.typ')).toBe('rendered')
+
+		await c.stop(client, 'main.typ')
+		expect(c.renderState('main.typ')).toBeNull()
+		expect(c.noteCompile('main.typ', true)).toBe(false)
+	})
+
+	it("names the task that holds the language server's compiler", async () => {
+		const c = controller()
+		expect(c.primarySession()).toBeNull()
+		const { client } = scriptedClient({ [TINYMIST_COMMAND.startPreview]: startResult })
+		await c.start(client, 'a.typ', '/v/a.typ', options)
+		const other = scriptedClient({ [TINYMIST_COMMAND.startPreview]: { ...startResult, isPrimary: false } })
+		await c.start(other.client, 'b.typ', '/v/b.typ', options)
+		expect(c.primarySession()?.vaultPath).toBe('a.typ')
+		await c.stop(client, 'a.typ')
+		expect(c.primarySession()).toBeNull()
+	})
+
+	it('holds the compiler while a primary task is still starting', async () => {
+		const c = controller()
+		const { client } = scriptedClient({ [TINYMIST_COMMAND.startPreview]: startResult })
+		const starting = c.start(client, 'a.typ', '/v/a.typ', options)
+		// No session yet, but the start may already have reached Tinymist.
+		expect(c.primarySession()).toBeNull()
+		expect(c.holdsCompiler()).toBe(true)
+		await starting
+		expect(c.holdsCompiler()).toBe(true)
+		await c.stop(client, 'a.typ')
+		expect(c.holdsCompiler()).toBe(false)
+	})
+
+	it('lets go of the compiler when a primary task fails to start', async () => {
+		const c = controller()
+		const { client } = scriptedClient({ [TINYMIST_COMMAND.startPreview]: {} })
+		await expect(c.start(client, 'a.typ', '/v/a.typ', options)).rejects.toThrow()
+		expect(c.holdsCompiler()).toBe(false)
+	})
+
+	it('does not count a second task as holding the compiler', async () => {
+		const c = controller()
+		const { client } = scriptedClient({ [TINYMIST_COMMAND.startPreview]: startResult })
+		await c.start(client, 'a.typ', '/v/a.typ', options)
+		const other = scriptedClient({ [TINYMIST_COMMAND.startPreview]: { ...startResult, isPrimary: false } })
+		const starting = c.start(other.client, 'b.typ', '/v/b.typ', options)
+		await c.stop(client, 'a.typ')
+		expect(c.holdsCompiler()).toBe(false)
+		await starting
+		expect(c.holdsCompiler()).toBe(false)
+	})
+
+	it('scrolls the previewed document to a position in the file the caret is in', async () => {
+		const { client, requests } = scriptedClient({ [TINYMIST_COMMAND.startPreview]: startResult })
+		const c = controller()
+		await c.start(client, 'thesis/main.typ', '/v/thesis/main.typ', options)
+		await c.scrollToSource(client, 'thesis/main.typ', '/v/thesis/chapters/intro.typ', 3, 1)
+		const scroll = requests.find((request) => isCommand(request, TINYMIST_COMMAND.scrollPreview))
+		expect((scroll?.params as { arguments: unknown[] } | undefined)?.arguments).toEqual([
+			taskIdFor('thesis/main.typ'),
+			{ event: 'panelScrollTo', filepath: '/v/thesis/chapters/intro.typ', line: 3, character: 1 }
+		])
+	})
+
 	it('tolerates stopping with no client, as after a crash', async () => {
 		const { client } = scriptedClient({ [TINYMIST_COMMAND.startPreview]: startResult })
 		const c = controller()
@@ -306,6 +388,19 @@ describe('presentStatus', () => {
 				wordCount: null
 			}).text
 		).toBe('Typst: 1 error, 2 warnings')
+	})
+
+	it('does not say ready when the document fails on an error in another file', () => {
+		// A chapter compiled through its main document can be clean itself.
+		expect(
+			presentStatus({
+				serverState: 'ready',
+				compilePhase: 'error',
+				diagnostics: clean,
+				hasActiveDocument: true,
+				wordCount: null
+			})
+		).toMatchObject({ text: 'Typst: does not compile', modifier: 'error' })
 	})
 
 	it('says ready when the document is clean', () => {
@@ -381,6 +476,35 @@ describe('snippet and hover conversion', () => {
 	})
 })
 
+describe('prepareHover', () => {
+	const file = 'file:///vault/project/assets/diagram.svg'
+	const encoded = encodeURIComponent(JSON.stringify([file]))
+	// A path hover, as Tinymist 0.15.8 writes it.
+	const pathHover = `A \`Image\` file.\n\n---\n\n[Open in Tab](command:tinymist.openInternal?${encoded}) | [Open Externally](command:tinymist.openExternal?${encoded})`
+
+	it('turns the command links of a path hover into the file to open', () => {
+		expect(prepareHover(pathHover)).toEqual({ markdown: 'A `Image` file.', linkedFile: file })
+	})
+
+	it('leaves ordinary links and rules alone', () => {
+		const docs =
+			'```typc\nlet image(source: [image]);\n```\n\n---\n\nA raster or vector graphic.\n\n---\n\n[Open docs](https://typst.app/docs/reference/visualize/image/)'
+		expect(prepareHover(docs)).toEqual({ markdown: docs, linkedFile: null })
+	})
+
+	it('keeps only the label of a command link it does not know', () => {
+		expect(prepareHover('See [the outline](command:tinymist.showOutline?%5B%5D) for more.')).toEqual({
+			markdown: 'See the outline for more.',
+			linkedFile: null
+		})
+	})
+
+	it('offers no file when the arguments are not a file URI', () => {
+		expect(prepareHover('A file.\n\n[Open in Tab](command:tinymist.openInternal?%5B42%5D)').linkedFile).toBeNull()
+		expect(prepareHover('A file.\n\n[Open in Tab](command:tinymist.openInternal?%ZZ)').linkedFile).toBeNull()
+	})
+})
+
 describe('shouldRetargetPreview', () => {
 	const following = { vaultPath: 'a.typ', pinned: false }
 
@@ -407,5 +531,32 @@ describe('shouldRetargetPreview', () => {
 		expect(shouldRetargetPreview({ vaultPath: 'a.typ' }, 'b.typ', true)).toBe(false)
 		expect(shouldRetargetPreview(undefined, 'b.typ', false)).toBe(true)
 		expect(shouldRetargetPreview(undefined, 'b.typ', true)).toBe(false)
+	})
+})
+
+describe('previewReconnect', () => {
+	it("points the frame at the new task's websocket, in the shape Tinymist's frontend expects", () => {
+		expect(previewReconnect('http://127.0.0.1:4100', 'http://127.0.0.1:4200/').message).toEqual({
+			type: 'reconnect',
+			url: 'ws://127.0.0.1:4200/',
+			mode: 'Doc',
+			isContentPreview: false
+		})
+	})
+
+	it('posts only to the origin the page was loaded from', () => {
+		expect(previewReconnect('http://127.0.0.1:4100', 'http://127.0.0.1:4200/').targetOrigin).toBe('http://127.0.0.1:4100')
+	})
+
+	it('keeps the first origin through repeated reconnects', () => {
+		// The page is never reloaded, so a second theme change still posts to it.
+		const first = previewReconnect('http://127.0.0.1:4100', 'http://127.0.0.1:4200/')
+		const second = previewReconnect('http://127.0.0.1:4100', 'http://127.0.0.1:4300/')
+		expect(second.targetOrigin).toBe(first.targetOrigin)
+		expect(second.message['url']).toBe('ws://127.0.0.1:4300/')
+	})
+
+	it('uses a secure websocket for a secure page', () => {
+		expect(previewReconnect('https://127.0.0.1:4100', 'https://127.0.0.1:4200/').message['url']).toBe('wss://127.0.0.1:4200/')
 	})
 })

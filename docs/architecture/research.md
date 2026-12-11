@@ -30,7 +30,7 @@ The current sample has moved on from what most third-party guides describe:
 - ESLint uses the flat config in `eslint.config.mts` with
   `eslint-plugin-obsidianmd`, which encodes the review guidelines as lint rules.
 - `main.js` is **not** committed; it is a release artifact only.
-- CI runs on Node 22/24.
+- CI runs on Node 22/24/26.
 
 ### CodeMirror is supplied by the app, not bundled
 
@@ -125,12 +125,12 @@ Commands this plugin relies on, all verified present:
 
 Notifications the plugin subscribes to:
 
-| Notification                    | Payload                                 | Use                    |
-| ------------------------------- | --------------------------------------- | ---------------------- |
-| `tinymist/compileStatus`        | `{status, path, pageCount, wordsCount}` | Status bar, word count |
-| `tinymist/preview/scrollSource` | `{filepath, start, end}`                | Preview → source       |
-| `tinymist/preview/dispose`      | `{taskId}`                              | Tear down client state |
-| `tinymist/documentOutline`      | outline tree                            | Not consumed yet       |
+| Notification                    | Payload                                 | Use                                          |
+| ------------------------------- | --------------------------------------- | -------------------------------------------- |
+| `tinymist/compileStatus`        | `{status, path, pageCount, wordsCount}` | Status bar, word count                       |
+| `tinymist/preview/scrollSource` | `{filepath, start, end}`                | Preview → source                             |
+| `tinymist/preview/dispose`      | `{taskId}`                              | Tear down client state                       |
+| `tinymist/documentOutline`      | `{items}` with page positions           | Not consumed; see `typst/outline/outline.ts` |
 
 ### Diagnostics are published only for documents that have problems
 
@@ -230,6 +230,39 @@ it:
 The `sessionStorage` use is the reason the preview iframe carries **no**
 `sandbox` attribute — see [the architecture overview](./overview.md#preview-isolation).
 
+### The preview answers keys only once its frame has focus
+
+Checked against 0.15.8, then again against 0.15.14, with the preview in a
+cross-site iframe (host on `localhost`, preview on `127.0.0.1`, so the frame is
+out of process as in Obsidian) driven by headless Chromium over the DevTools
+protocol, on `test-vault/long.typ`:
+
+- The host page can focus the frame with `iframe.focus()`. Until it, or a click,
+  does, keys pressed in Obsidian never reach the frame. After it, the frame's
+  `document.activeElement` is its `<body>`.
+- With the frame focused, `j`/`k` scroll the container 50 px, `h`/`l` 500 px,
+  and Ctrl/Cmd `=`/`-` zoom (`tools/typst-preview-frontend/src/ws.ts`). `t`
+  toggles the frame's own colour inversion, and `?` shows its help.
+- Up to 0.15.12, the arrow keys and Space are `preventDefault()`ed in every
+  mode, and act only in slide mode, so in document mode they do nothing at all.
+  0.15.14 includes [tinymist#2727](https://github.com/Myriad-Dreamin/tinymist/pull/2727),
+  which leaves them to the browser outside slide mode.
+- The browser scrolls on the arrow keys, Space, PageUp, PageDown, Home, and End
+  only when the focus is inside the scrolling container
+  (`#typst-container-main`), or after a click in it. After `iframe.focus()`
+  alone, on 0.15.14, ArrowDown, PageDown, Space, and End moved nothing, while
+  `j` scrolled 50 px.
+- A fragment-only navigation of the frame to `#typst-container-main`, which the
+  host page is allowed to do without reloading it, does not change that.
+- Tab from the focused frame steps through every link in the document before
+  leaving for the host page: seven presses in `long.typ`, which has six links,
+  one in `basic.typ`, which has none. Focusing a link scrolls the preview to it,
+  so the reader loses their place. Once a link has focus, the arrow keys scroll.
+- The frontend sends the server only `current`, `src-point`, `srclocation`,
+  and `outline-sync`; nothing reports the scroll position or the page in view.
+  `tinymist.scrollPreview` with `panelScrollByPosition` can jump to a page, but
+  relative movement is not possible from the editor.
+
 ### Project root resolution
 
 `crates/tinymist-project/src/entry.rs` resolves a document's root in this order:
@@ -309,6 +342,8 @@ Consequences, which are honest costs rather than oversights:
 - Obsidian's find bar does not reach the view; CodeMirror's own search panel is
   registered in its place.
 - Obsidian Markdown features (backlinks, tags, outline) do not apply to `.typ`.
+  The outline is replaced by a view of the plugin's own; see
+  `src/outline/typst-outline-view.ts` for why the core Outline cannot be fed.
 
 ---
 

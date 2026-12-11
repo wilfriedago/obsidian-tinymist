@@ -60,7 +60,8 @@ function run(changelog: string, ...args: string[]): { changelog: string; stdout:
 	directory = directory || mkdtempSync(join(tmpdir(), 'release-changelog-'))
 	writeFileSync(join(directory, 'CHANGELOG.md'), changelog)
 	writeFileSync(join(directory, 'package.json'), JSON.stringify({ version: '0.5.0' }))
-	const stdout = execFileSync('node', [SCRIPT, ...args], { cwd: directory, encoding: 'utf8' })
+	// stderr piped, not inherited, so an expected failure does not print a stack trace into a passing run.
+	const stdout = execFileSync('node', [SCRIPT, ...args], { cwd: directory, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
 	return { changelog: readFileSync(join(directory, 'CHANGELOG.md'), 'utf8'), stdout }
 }
 

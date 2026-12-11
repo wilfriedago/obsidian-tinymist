@@ -2,7 +2,7 @@ import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit } from '@codemirror/language'
 import { lintGutter, setDiagnostics } from '@codemirror/lint'
-import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from '@codemirror/search'
+import { highlightSelectionMatches, searchKeymap } from '@codemirror/search'
 import { Compartment, EditorState, type Extension, Transaction, type TransactionSpec } from '@codemirror/state'
 import {
 	EditorView,
@@ -16,12 +16,13 @@ import {
 	rectangularSelection
 } from '@codemirror/view'
 
-import { Scope, TextFileView, type TFile, type WorkspaceLeaf } from 'obsidian'
+import { Platform, Scope, TextFileView, type TFile, type WorkspaceLeaf } from 'obsidian'
 
 import type { Logger } from '../shared/logging'
 import type { VaultPath } from '../shared/paths'
 import type { Diagnostic } from '../typst/tinymist/protocol'
 import { toCodeMirrorDiagnostics } from './diagnostics'
+import { obsidianSearch, showSearch } from './search-panel'
 
 /**
  * What every editor this plugin owns has in common: a CodeMirror buffer that
@@ -79,22 +80,25 @@ export abstract class SourceEditorView<Host extends SourceEditorHost = SourceEdi
 	) {
 		super(leaf)
 
-		// Obsidian's own Mod+F (and Mod+Alt+F) hotkeys claim the key before
+		// Obsidian's own Mod+F and replace hotkeys claim the key before
 		// CodeMirror sees it, and only act on Markdown editors. A view scope is
-		// checked first, so these open CodeMirror's search panel instead.
+		// checked first, so these open this editor's search panel instead, with
+		// the defaults Obsidian gives a note: Mod+F to find, and Mod+Alt+F on
+		// macOS or Mod+H elsewhere to replace. Mod+Alt+F also works outside
+		// macOS, as it did before Mod+H was added.
 		//
 		// The key is Obsidian's name for the physical key, uppercase `F`, not the
 		// character typed: on macOS, Option+F types `ƒ`, which would never match.
 		this.scope = new Scope(this.app.scope)
-		const find = (field: 'search' | 'replace'): boolean => {
-			const editor = this.editor
-			if (!editor) return true
-			openSearchPanel(editor)
-			editor.dom.querySelector<HTMLInputElement>(`.cm-search input[name="${field}"]`)?.select()
+		const find = (replace: boolean): boolean => {
+			if (!this.editor) return true
+			showSearch(this.editor, replace)
 			return false
 		}
-		this.scope.register(['Mod'], 'F', () => find('search'))
-		this.scope.register(['Mod', 'Alt'], 'F', () => find('replace'))
+		this.scope.register(['Mod'], 'F', () => find(false))
+		this.scope.register(['Mod', 'Alt'], 'F', () => find(true))
+		// Cmd+H hides the app on macOS, so it is left alone there.
+		if (!Platform.isMacOS) this.scope.register(['Mod'], 'H', () => find(true))
 	}
 
 	/** The vault path of the open file, or `null` when there is none. */
@@ -255,8 +259,9 @@ export abstract class SourceEditorView<Host extends SourceEditorHost = SourceEdi
 			closeBrackets(),
 			rectangularSelection(),
 			highlightActiveLine(),
-			highlightSelectionMatches(),
-			search({ top: true }),
+			// Whole words only, so a selected `cite` does not light up inside `cited` or `cites`.
+			highlightSelectionMatches({ wholeWords: true, minSelectionLength: 2, maxMatches: 500 }),
+			obsidianSearch({ scope: this.scope }),
 			lintGutter(),
 			this.diagnosticsCompartment.of([]),
 			// Before the shared keymap, so a language's own bindings win.

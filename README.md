@@ -110,15 +110,22 @@ what it is doing.
 Press the **book** button in the editor's tab bar to open the preview beside
 your source. Everything else lives in the command palette:
 
-| Command                            |                                             |
-| ---------------------------------- | ------------------------------------------- |
-| **Typst: Open preview**            | Show the rendered document                  |
-| **Typst: Toggle preview**          | Show or hide it                             |
-| **Typst: Export PDF**              | Compile and write a PDF into the vault      |
-| **Typst: Format document**         | Reformat the source                         |
-| **Typst: Create new Typst file**   | Add a `.typ` file where new notes go        |
-| **Typst: Show project root**       | Which folder this document compiles against |
-| **Typst: Restart language server** | Restart Tinymist                            |
+| Command                                |                                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------------- |
+| **Typst: Open preview**                | Show the rendered document                                                                  |
+| **Typst: Toggle preview**              | Show or hide it                                                                             |
+| **Typst: Focus preview**               | Read the preview from the keyboard                                                          |
+| **Typst: Open preview in this tab**    | Show it in place of the source                                                              |
+| **Typst: Export PDF**                  | Compile and write a PDF into the vault                                                      |
+| **Typst: Format document**             | Reformat the source                                                                         |
+| **Typst: Open linked file**            | Open the file the path at the cursor names                                                  |
+| **Typst: Open linked file in new tab** | The same, in a new tab                                                                      |
+| **Typst: Create new Typst file**       | Add a `.typ` file where new notes go                                                        |
+| **Typst: Create new BibLaTeX file**    | Add a `.bib` file where new notes go                                                        |
+| **Typst: Create new Hayagriva file**   | Add a Hayagriva `.yml` file where new notes go                                              |
+| **Typst: Show project root**           | Which folder this document compiles against, and which file when it is part of a larger one |
+| **Typst: Show document outline**       | The document's headings, in the sidebar                                                     |
+| **Typst: Restart language server**     | Restart Tinymist                                                                            |
 
 No default hotkeys are set, so nothing collides with yours. Bind your own under
 **Settings → Hotkeys**.
@@ -126,13 +133,25 @@ No default hotkeys are set, so nothing collides with yours. Bind your own under
 The preview's own controls float over the page: refresh, open source, and a
 theme button that steps between following the app, light, and dark.
 
+To read from the keyboard, click the preview's tab, or run **Typst: Focus
+preview**. Then `j` and `k` scroll a little, `h` and `l` scroll further, and
+Ctrl/Cmd `=` and `-` zoom. These keys come from Tinymist's preview. The arrow
+keys, Space, PageUp, and PageDown scroll it only once you have clicked on the
+document's text: Tinymist leaves them to the browser, which needs that click
+to know what to scroll. The click also moves the editor's caret there, but
+leaves the focus in the preview. No key turns the page yet. While the preview
+has focus, Obsidian's hotkeys wait: click outside the preview to get them back.
+Tab also leaves it, after stepping through every link in the document.
+
 To start a document, right-click any folder in the file explorer and choose
 **New Typst file**, or run **Typst: Create new Typst file**. Obsidian's own
 **New note** always makes Markdown and its menu cannot be extended, so Typst
 files get their own entry right beside it. As with a new note, the name is
 selected in the tab title so you can type over `Untitled` straight away — or,
 with the tab title bar hidden, asked for in a dialog. Any Typst file can be
-renamed from its tab title the same way.
+renamed from its tab title the same way. You can also type a name ending in
+`.typ` into the quick switcher and press Enter, as you would for `.canvas`;
+Obsidian creates it as Markdown and the plugin renames it to the name you typed.
 
 ### The status bar
 
@@ -180,6 +199,33 @@ vault/
 Without a `typst.toml`, `papers/distributed-systems/main.typ` still gets its own
 folder as the root — so two papers never collide.
 
+### Chapters in separate files
+
+When the project's `typst.toml` names an entry point, a file that the entry
+point includes is compiled as part of the whole document:
+
+```toml
+[package]
+name = "thesis"
+version = "0.1.0"
+entrypoint = "main.typ"
+```
+
+With `chapters/background.typ` open, its citations resolve against the
+bibliography in `main.typ`, references to other chapters work, and the preview
+shows the whole document, scrolled to where you are typing. **Typst: Show
+project root** names the file being compiled.
+
+A file counts as included when the entry point, or a file it includes, names it
+in an `#include` or `#import` with a literal path. A file nothing includes, such
+as a scratch file in the project folder, is compiled on its own.
+
+`typst.toml` is Typst's package manifest, and Typst itself reads `entrypoint`
+only for packages. This plugin reads it for any project, so a project that is
+not a package opts in by adding the `[package]` table above, all three keys
+included. In a package, the same applies to every module the entry point
+imports: previewing one shows the entry point, not the module on its own.
+
 The alternatives are **Always the vault root** (one project; `/`-absolute
 imports reach anywhere) and **A folder I choose**. Changing this restarts
 Tinymist, which reads it at startup.
@@ -222,20 +268,22 @@ a PDF renderer — opening any PDF uses Obsidian's own viewer.
 
 ## Settings
 
-| Setting                  | Default        |                                               |
-| ------------------------ | -------------- | --------------------------------------------- |
-| Tinymist executable      | empty          | Empty means "find it automatically"           |
-| Project root             | Automatic      | See [Projects](#projects)                     |
-| Preview refresh          | As you type    | Or on save                                    |
-| Preview theme            | Follow the app | Light, dark, or follow Obsidian               |
-| Sync with the editor     | on             | Click the preview to move the caret, and back |
-| Show diagnostics         | on             | Underline compiler errors                     |
-| Enable the formatter     | on             |                                               |
-| Open YAML and TOML files | on             | Claims every `.yml`/`.yaml`/`.toml`           |
-| PDF folder               | empty          | Empty means "beside the document"             |
-| Replace existing PDFs    | off            |                                               |
-| Use system fonts         | on             |                                               |
-| Logging                  | Off            | Raise to `debug` when reporting a problem     |
+| Setting                    | Default        |                                                             |
+| -------------------------- | -------------- | ----------------------------------------------------------- |
+| Tinymist executable        | empty          | Empty means "find it automatically"                         |
+| Project root               | Automatic      | See [Projects](#projects)                                   |
+| Preview refresh            | As you type    | Or on save                                                  |
+| Preview theme              | Follow the app | Light, dark, or follow Obsidian                             |
+| Follow the active document | on             | A preview switches to the document you open; pin it to stop |
+| Render only visible pages  | on             | Much faster on a long document                              |
+| Sync with the editor       | on             | Click the preview to move the caret, and back               |
+| Show diagnostics           | on             | Underline compiler errors                                   |
+| Enable the formatter       | on             |                                                             |
+| Open YAML and TOML files   | on             | Claims every `.yml`/`.yaml`/`.toml`                         |
+| PDF folder                 | empty          | Empty means "beside the document"                           |
+| Replace existing PDFs      | off            |                                                             |
+| Use system fonts           | on             |                                                             |
+| Logging                    | Warn           | Raise to `debug` when reporting a problem                   |
 
 ## Privacy and network use
 
@@ -333,9 +381,13 @@ Then [open an issue](https://github.com/wilfriedago/obsidian-tinymist/issues/new
 ## Known limitations
 
 - Desktop only.
-- Obsidian's find bar does not reach the Typst editor; CodeMirror's own search
-  panel (**Ctrl/Cmd+F**) is provided instead.
-- Markdown features — backlinks, tags, the outline — do not apply to `.typ`.
+- Obsidian's own find bar does not reach the Typst editor. **Ctrl/Cmd+F** opens
+  a floating find widget built from its classes, so your theme draws it, with
+  match case, whole word, and regular expression options and a toggle for
+  replace added.
+- Markdown features — backlinks and tags — do not apply to `.typ`. Obsidian's
+  own Outline does not either; **Show document outline** opens a Typst outline
+  in its place.
 - Only one plugin can own the `.typ` extension. Do not enable another Typst
   editor plugin in the same vault.
 - Bibliographies and data files are highlighted, but offer no completion.

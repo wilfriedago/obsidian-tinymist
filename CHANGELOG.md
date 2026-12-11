@@ -7,6 +7,127 @@ and the project uses [semantic versioning](https://semver.org/) in the `x.y.z`
 form Obsidian requires. Entries are written by hand under _Unreleased_; each
 release turns them into its section and its GitHub release notes.
 
+## [Unreleased]
+
+### Added
+
+- **Mod-click a path to open the file it names.** Cmd-click on macOS, or
+  Ctrl-click elsewhere, on the path in `image(…)`, `#include`, `#import`,
+  `#bibliography(…)`, `read(…)`, or `yaml(…)` opens that file in place of the
+  document; add Shift to open it in a new tab. It opens in whatever view owns
+  the file: the Typst editor, the data file editor, or Obsidian's image or PDF
+  view. Holding the modifier underlines a path that will open, and a path
+  outside the vault or to a missing file says so. **Open linked file** and
+  **Open linked file in new tab** do the same from the keyboard, at the
+  cursor. Tinymist resolves the paths, so they follow Typst's own rules.
+  Requested in
+  [#34](https://github.com/wilfriedago/obsidian-tinymist/issues/34).
+- **Read the preview from the keyboard.** Clicking the preview's tab moves
+  the focus into the preview, and so does **Typst: Focus preview**, from the
+  preview itself or from the editor beside it. Switching to the preview from
+  the keyboard leaves the focus in Obsidian, so its hotkeys keep working. In
+  the preview, `j`/`k` and `h`/`l` scroll and Ctrl/Cmd `=`/`-` zoom. The arrow
+  keys, Space, PageUp, and PageDown scroll it once you have clicked on the
+  document's text, because Tinymist leaves them to the browser. No key turns
+  the page yet. Clicking the preview's text still moves the editor's caret
+  there, but no longer takes the focus out of the preview. A click outside
+  the preview gives the focus back to Obsidian. Part of
+  [#35](https://github.com/wilfriedago/obsidian-tinymist/issues/35).
+- **Create Typst files from the quick switcher.** Type a name ending in `.typ`
+  and press Enter, and you get a Typst file, open in the Typst editor, the way
+  `.canvas` and `.base` already work. `.bib`, `.yml`, `.yaml`, and `.toml` work
+  too, as long as the plugin opens that kind of file. Obsidian still creates
+  the file as `name.typ.md` first, because the quick switcher offers no way for
+  a plugin to add a file type; the plugin renames it straight away. Clicking a
+  link to a `.typ` file that does not exist yet now does the same. Requested in
+  [#64](https://github.com/wilfriedago/obsidian-tinymist/issues/64).
+- **Tinymist explains when another plugin already opens `.typ` files.** Only
+  one plugin can open a file type, and Obsidian gives it to whichever loads
+  first. When that was another Typst plugin, Tinymist failed to load with
+  nothing but "Failed to load plugin". It now loads, and a notice says which
+  file types another plugin has and what to do: disable that plugin, or, for
+  `.yml`, `.yaml`, and `.toml`, turn off **Open YAML and TOML files**. The
+  same explanation stays in the settings until the conflict is gone, with a
+  **Try again** button for after you disable the other plugin. The notice
+  appears once, not on every settings change. Tracked in
+  [#31](https://github.com/wilfriedago/obsidian-tinymist/issues/31).
+- **A document outline for Typst files.** Run **Show document outline** from
+  the command palette to open the headings of the Typst document you are
+  editing in the right sidebar, nested by level, where Obsidian's own Outline
+  sits. Click a heading, or select it with the arrow keys and press Enter, to
+  move the caret there; the preview follows. The outline follows the active
+  Typst document and updates as you type. Obsidian's own Outline only reads
+  Markdown and has no way for a plugin to fill it, so this is a view of its
+  own, built to look like it. Headings made with `#heading(...)` or brought in
+  by `#include` are not listed. Requested in
+  [#29](https://github.com/wilfriedago/obsidian-tinymist/issues/29).
+
+### Changed
+
+- **Find and replace is a floating widget drawn by your theme.** In Typst,
+  bibliography, YAML, and TOML files, **Ctrl/Cmd+F** used to open CodeMirror's
+  plain grey panel across the top of the editor, with text buttons and
+  checkboxes that ignored the theme. It now floats over the top right of the
+  text, as in a code editor, so opening it no longer pushes the text down. It
+  is built from the classes of a Markdown note's search bar, so your theme,
+  community themes included, draws its fields and buttons: icon buttons for
+  previous, next, find all, replace, and replace all, a "3 / 12" match count,
+  and the current match ringed in your accent colour. Match case, whole word,
+  and regular expression are icon toggles inside the end of the search field.
+  A chevron on the left shows or hides the replace row, which also opens with
+  **Cmd+Option+F** on macOS and **Ctrl+H** elsewhere, as in a note. The keys
+  follow a note too: Enter and Shift+Enter move between matches, Enter in the
+  replace field replaces, Alt+Enter selects every match, Ctrl/Cmd+Alt+Enter
+  replaces them all, and Escape closes the widget and returns to the text.
+- **Selecting a word highlights its other occurrences more visibly.** Matches
+  are outlined and tinted, whole words only, and ignore one-character
+  selections. Dark themes also get a stronger selection to stay above them.
+
+### Fixed
+
+- **Hover answers for the editor it is in.** With two Typst documents side by
+  side, hovering in the one without focus asked Tinymist about the focused
+  one.
+- **Hovers read as formatted text.** Tinymist's hovers showed their Markdown
+  raw, and a path's hover ended in two long `command:` links that did nothing.
+  Hovers now render the way a note does, and a path's hover offers **Open in
+  new tab** instead.
+- **A chapter previews as part of its document.** In a project whose
+  `typst.toml` names an `entrypoint`, opening a file that the entry point
+  includes or imports now compiles, diagnoses and previews it through the
+  entry point. Before, the file was compiled on its own, so every citation and
+  every reference to another chapter failed with "label does not exist", and the
+  preview stayed blank. The preview shows the whole document and still scrolls
+  to the caret in the chapter, and the word count in the status bar is the
+  whole document's. A file the entry point does not reach is still compiled
+  on its own.
+- **A preview that cannot render says why.** When a document fails to compile
+  before the preview has shown anything, the pane says so and how many errors
+  there are, instead of staying blank.
+- **The status bar no longer says _ready_ for a document that does not
+  compile.** It also describes the previewed document while the preview has
+  focus, rather than reporting no problems.
+- **Closing a preview no longer stops diagnostics for other files.** Tinymist
+  kept compiling the closed preview's document until another preview started,
+  whether the preview was closed in Obsidian or ended by Tinymist.
+- **Changing a preview's theme keeps your place.** Stepping the theme button
+  used to reload the preview and return you to the first page. The preview now
+  switches to the new theme in place and stays on the page you were reading.
+
+### Security
+
+- **A `tinymist.exe` in the vault can no longer stand in for Tinymist on
+  Windows.** Tinymist was started with the vault as its working directory,
+  and Windows looks there before `PATH` for a program named without a path.
+  A `tinymist.exe` or `tinymist.com` at the vault's root, put there by
+  anything that syncs files into it, would have run in place of the real one.
+  Tinymist now starts from the same directory as the check that vets it.
+- **The custom project root stays inside the vault.** A `..` in the
+  configured folder, which only a hand-edited or synced `data.json` can
+  carry, made Typst's root a folder outside the vault, so a document could
+  read files from anywhere it pointed. It is now contained like every other
+  path from settings.
+
 ## [0.6.0](https://github.com/wilfriedago/obsidian-tinymist/compare/0.5.1...0.6.0) (2026-10-15)
 
 ### Added
@@ -51,6 +172,12 @@ release turns them into its section and its GitHub release notes.
   `toml()` — compiles against unsaved edits. **New Hayagriva file** joins the
   menu. This claims every such file in the vault, so **Editor → Open YAML and
   TOML files** can hand them to another plugin instead.
+- **Read the preview from the keyboard.** **Typst: Focus preview** moves the
+  focus into the preview, where `j`/`k` and `h`/`l` scroll and Ctrl/Cmd `=`/`-`
+  zoom. Tab, or a click outside it, gives the focus back to Obsidian. Arrow
+  keys are not answered yet: Tinymist's preview ignores them outside slide
+  mode. Part of
+  [#35](https://github.com/wilfriedago/obsidian-tinymist/issues/35).
 
 ### Changed
 
@@ -230,7 +357,7 @@ Reported in [#7](https://github.com/wilfriedago/obsidian-tinymist/issues/7).
   program really is Tinymist. This also fixes executable lookup on Windows,
   where the old code had to special-case `PATHEXT`.
 - **Runtime base64 calls.** `atob` is replaced by `Buffer.from(base64,
-'base64')`, which decodes in one pass instead of a per-character loop.
+  'base64')`, which decodes in one pass instead of a per-character loop.
 
 ### Changed
 

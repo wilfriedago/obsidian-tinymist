@@ -23,6 +23,10 @@ export function setIcon(element: { textContent: string | null }, icon: string): 
 	element.textContent = `[${icon}]`
 }
 
+export function setTooltip(element: { setAttribute(name: string, value: string): void }, tooltip: string): void {
+	element.setAttribute('aria-label', tooltip)
+}
+
 export function normalizePath(path: string): string {
 	return path
 		.replace(/\\/g, '/')
@@ -54,6 +58,10 @@ export class Component {
 	registerDomEvent(): void {}
 }
 
+export const MarkdownRenderer = {
+	render: async (): Promise<void> => {}
+}
+
 export class Scope {
 	register(): void {}
 }
@@ -70,13 +78,14 @@ export class EditableFileView extends FileView {}
 export class TextFileView extends EditableFileView {
 	async onUnloadFile(): Promise<void> {}
 }
+export class MarkdownView extends TextFileView {}
 export class Plugin extends Component {}
 export class PluginSettingTab {}
 export class Setting {}
 export class Modal {}
 export class FileSystemAdapter {}
 
-export const Platform = { isDesktopApp: true, isMobile: false }
+export const Platform = { isDesktopApp: true, isMobile: false, isMacOS: false }
 
 export function requireApiVersion(): boolean {
 	return true

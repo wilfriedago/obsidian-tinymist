@@ -42,16 +42,17 @@ a port number. A view asks for a URL; the controller below it deals in commands.
 
 ## Layers
 
-| Layer        | Modules                                                                   | Knows about                                     |
-| ------------ | ------------------------------------------------------------------------- | ----------------------------------------------- |
-| Entry        | `main.ts`                                                                 | Composition only — no behaviour                 |
-| Coordination | `plugin/runtime.ts`, `plugin/commands.ts`, `plugin/status-bar.ts`         | Obsidian and the subsystems below               |
-| Editor       | `editor/*`                                                                | CodeMirror 6, LSP request shapes                |
-| Preview      | `preview/*`                                                               | A URL and a task lifetime                       |
-| Domain       | `typst/documents`, `typst/diagnostics`, `typst/project`, `typst/compiler` | Vault paths, LSP payloads                       |
-| Adapter      | `typst/tinymist/*`                                                        | Tinymist's process, protocol, and flags         |
-| Platform     | `platform/desktop.ts`                                                     | Node and Electron (one module: `child_process`) |
-| Shared       | `shared/*`                                                                | Nothing above it                                |
+| Layer        | Modules                                                                                    | Knows about                                     |
+| ------------ | ------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| Entry        | `main.ts`                                                                                  | Composition only — no behaviour                 |
+| Coordination | `plugin/runtime.ts`, `plugin/commands.ts`, `plugin/status-bar.ts`                          | Obsidian and the subsystems below               |
+| Editor       | `editor/*`                                                                                 | CodeMirror 6, LSP request shapes                |
+| Preview      | `preview/*`                                                                                | A URL and a task lifetime                       |
+| Outline      | `outline/*`                                                                                | A heading tree and the document it belongs to   |
+| Domain       | `typst/documents`, `typst/diagnostics`, `typst/project`, `typst/compiler`, `typst/outline` | Vault paths, LSP payloads                       |
+| Adapter      | `typst/tinymist/*`                                                                         | Tinymist's process, protocol, and flags         |
+| Platform     | `platform/desktop.ts`                                                                      | Node and Electron (one module: `child_process`) |
+| Shared       | `shared/*`                                                                                 | Nothing above it                                |
 
 `shared/paths.ts` is pure and takes the vault's base directory as an argument,
 which is what lets every path conversion be unit-tested without a live vault.
@@ -73,7 +74,8 @@ mistake, and the build is configured to make it impossible.
 
 The honest costs: Obsidian's find bar does not reach a custom `TextFileView`
 (CodeMirror's own search panel is registered instead), and Markdown features
-such as backlinks and the outline do not apply to `.typ` files.
+such as backlinks and the outline do not apply to `.typ` files. The outline
+has a stand-in, described below.
 
 ### The project root is Tinymist's decision, not ours
 
@@ -175,6 +177,29 @@ notification, and without it Tinymist sends a standard `window/showDocument`
 request. The plugin sets the option and handles both, so neither a
 configuration change nor a future default can silently disable the feature.
 
+### The outline is a view of its own
+
+Obsidian's Outline cannot show a Typst document's headings. Its public API
+(`obsidian.d.ts`, 1.13.1) does not mention an outline at all, and the headings
+it lists are `CachedMetadata.headings` from `MetadataCache`, which plugins can
+read (`getFileCache`, `getCache`) but have no way to write, and which Obsidian
+fills only by parsing Markdown. Reaching the core view any other way means
+patching Obsidian's internals, which is fragile across releases and not
+something a community plugin should do.
+
+So `TypstOutlineView` is a sidebar leaf built with Obsidian's own `tree-item`
+classes, which makes it look like the core Outline in any theme. The runtime
+decides which document it shows, the way the Outline follows the active note:
+a Typst editor coming into focus is followed, another file in the main area
+clears it, and focus moving to a sidebar or a preview changes nothing.
+
+The headings come from `textDocument/documentSymbol`, not from the
+`tinymist/documentOutline` notification. That notification is sent by a
+preview, only while its frontend is connected, and locates each heading by page
+and coordinates rather than by source line. Document symbols need no preview
+and carry the line, which is what moving the caret needs. They are syntactic
+and per file, so `#heading(...)` calls and `#include`d files are not listed.
+
 ### Crash handling is a state machine, not a retry loop
 
 `TinymistManager` holds one of `stopped | starting | ready | failed | crashed`.
@@ -209,9 +234,9 @@ triggers, such as restarting Tinymist.
 
 ## Tooling
 
-- **Package manager:** pnpm. `pnpm-workspace.yaml` lists `esbuild` under
-  `onlyBuiltDependencies`, because pnpm 10 blocks install scripts by default and
-  esbuild needs its postinstall to place the platform binary.
+- **Package manager:** pnpm. `pnpm-workspace.yaml` allows `esbuild` under
+  `allowBuilds`, because pnpm blocks install scripts by default and esbuild
+  needs its postinstall to place the platform binary.
 - **Bundler:** esbuild, producing a single CommonJS bundle at `dist/main.js`
   and the stylesheet at `dist/styles.css` from `src/styles.css`, both minified
   in production. The build also copies `manifest.json`, which stays at the
@@ -222,13 +247,19 @@ triggers, such as restarting Tinymist.
   correctness and suspicious rule sets _and_ the `eslint-plugin-obsidianmd`
   review rules, loaded through oxlint's `jsPlugins` support (which is ESLint v9
   compatible) from `scripts/oxlint-obsidianmd.mjs`.
-  - Six obsidianmd rules call `getParserServices()` and need the type checker,
-    which oxlint's JS plugin host does not provide: `prefer-instanceof`,
-    `prefer-create-el`, `no-unsupported-api`, `no-view-references-in-plugin`,
-    `no-plugin-as-component`, and `prefer-file-manager-trash-file`. The module
-    builds a TypeScript program from `tsconfig.json` with the TypeScript 5
-    compiler the plugin itself depends on, and hands those rules the parser
-    services `@typescript-eslint/parser` would have. They run on `src/` only.
+  - Eight obsidianmd rules call `getParserServices()` and need the type
+    checker, which oxlint's JS plugin host does not provide:
+    `prefer-instanceof`, `prefer-create-el`, `no-unsupported-api`,
+    `no-view-references-in-plugin`, `no-plugin-as-component`,
+    `prefer-file-manager-trash-file`, `no-await-chainable`, and
+    `no-misused-promises`. The module builds a TypeScript program from
+    `tsconfig.json` with the TypeScript 6 compiler the plugin resolves, and
+    hands those rules the parser services `@typescript-eslint/parser` would
+    have, including the map back from TypeScript nodes to ESTree nodes that
+    `no-misused-promises` uses. They run on `src/` only.
+  - The plugin takes TypeScript as a peer, and TypeScript 7 has no classic
+    compiler API, so `.pnpmfile.cjs` turns that peer (and `typescript-eslint`)
+    into dependencies on TypeScript 6. The project's own compiler stays on 7.
   - The module imports the plugin's rules directly rather than its index,
     because the index also builds ESLint presets that load `typescript-eslint`,
     which refuses to run alongside TypeScript 7.

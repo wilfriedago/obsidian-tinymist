@@ -17,7 +17,8 @@ Security problems go through [SECURITY.md](SECURITY.md) instead, privately.
 
 ## Getting set up
 
-Node 22.12+ and [pnpm](https://pnpm.io) 10+.
+Node 22.12+ and [pnpm](https://pnpm.io), at the version pinned in
+`package.json`'s `packageManager` field.
 
 ```sh
 git clone https://github.com/wilfriedago/obsidian-tinymist
@@ -93,6 +94,9 @@ pnpm dev:check         # typecheck in watch mode; esbuild does not typecheck
 pnpm build             # typecheck, then production build into dist/
 pnpm typecheck
 pnpm lint              # oxlint, including the Obsidian review rules
+pnpm lint:fix          # apply oxlint's automatic fixes
+pnpm fmt               # check formatting with oxfmt
+pnpm fmt:fix           # format in place
 pnpm test              # everything
 pnpm test:unit         # no Tinymist needed
 pnpm test:integration  # drives a real Tinymist
@@ -101,19 +105,23 @@ pnpm validate:manifest
 pnpm check:codemirror  # CodeMirror packages accept the versions Obsidian ships
 ```
 
-All of these run in CI on Node 22 and 24.
+CI runs `validate:manifest`, `check:codemirror`, `lint`, `typecheck`,
+`test:unit` and the production build on Node 22, 24 and 26, and
+`test:integration` against a real Tinymist on Node 24. It does not run
+`pnpm fmt`, so run it before pushing.
 
 ### How the Obsidian rules run
 
 oxlint is the only linter. It runs its own rules plus the
 `eslint-plugin-obsidianmd` review rules, loaded through
-`scripts/oxlint-obsidianmd.mjs`. Six of those rules need the TypeScript
+`scripts/oxlint-obsidianmd.mjs`. Eight of those rules need the TypeScript
 checker, which oxlint's JS plugin host does not provide, so that module builds
 a TypeScript program from `tsconfig.json` and gives those rules the parser
 services they expect. That module imports files from inside the plugin's
 `dist/`, which is not a public API, so `eslint-plugin-obsidianmd` is pinned to
 an exact version. When upgrading it, check its rule list against the one in
-that module.
+that module. The plugin needs TypeScript's classic compiler API, which
+TypeScript 7 dropped, so `.pnpmfile.cjs` gives it a TypeScript 6 of its own.
 
 ## Picking something up
 
@@ -176,8 +184,9 @@ in the pull request.
 
 ## Code style
 
-Formatting is whatever the repo already does: tabs, single quotes, and the
-existing structure. There is no formatter to run; match the surrounding file.
+Formatting is [oxfmt](https://oxc.rs/docs/guide/usage/formatter)'s, configured
+in `.oxfmtrc.json`: tabs, single quotes, no semicolons. Run `pnpm fmt:fix`
+before pushing; `pnpm fmt` checks without writing.
 
 The one thing reviewers will actually push back on is **comments that restate
 the code**. Comments here are for what the code cannot say: why a boundary

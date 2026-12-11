@@ -9,6 +9,7 @@
 	flex-direction: column;
 	height: 100%;
 	overflow: hidden;
+	padding: 0 var(--size-4-2) !important;
 }
 
 .tinymist-editor {
@@ -18,6 +19,8 @@
 
 	--tinymist-selection-alpha: 0.22;
 	--tinymist-selection-alpha-blurred: 0.12;
+	/* Other occurrences of the selected word; kept below the selection's alpha. */
+	--tinymist-selection-match-alpha: 0.16;
 	--tinymist-selection: hsla(var(--accent-h), var(--accent-s), var(--accent-l), var(--tinymist-selection-alpha));
 	--tinymist-selection-blurred: hsla(var(--accent-h), var(--accent-s), var(--accent-l), var(--tinymist-selection-alpha-blurred));
 
@@ -41,6 +44,7 @@
 
 	.cm-line {
 		font-family: var(--font-monospace);
+		padding: 0 0 0 var(--size-4-1);
 	}
 
 	.cm-activeLine {
@@ -78,7 +82,9 @@
 
 	/* Sits under the selection, so it has to stay distinguishable from it. */
 	.cm-editor .cm-selectionMatch {
-		background-color: hsla(var(--accent-h), var(--accent-s), var(--accent-l), 0.12);
+		background-color: hsla(var(--accent-h), var(--accent-s), var(--accent-l), var(--tinymist-selection-match-alpha));
+		outline: 1px solid hsla(var(--accent-h), var(--accent-s), var(--accent-l), 0.5);
+		border-radius: 2px;
 	}
 
 	.cm-activeLineGutter {
@@ -153,13 +159,59 @@
 
 .tinymist-hover {
 	max-width: 40em;
-	padding: var(--size-4-2);
+	padding: var(--size-4-2) var(--size-4-3);
 	font-size: var(--font-ui-small);
+}
+
+/* A function's hover is its whole documentation page. */
+.tinymist-hover-body {
+	max-height: 24em;
+	overflow-y: auto;
+}
+
+.tinymist-hover-body > :first-child {
+	margin-top: 0;
+}
+
+.tinymist-hover-body > :last-child {
+	margin-bottom: 0;
+}
+
+.tinymist-hover-body pre {
+	margin: var(--size-4-1) 0;
 	white-space: pre-wrap;
 }
 
-.tinymist-hover-line {
-	line-height: var(--line-height-tight);
+.tinymist-hover-actions {
+	margin-top: var(--size-4-2);
+}
+
+.tinymist-hover-body:empty + .tinymist-hover-actions {
+	margin-top: 0;
+}
+
+/* A link, not a button: it sits in running text like the hover's own links. */
+.tinymist-hover-action {
+	height: auto;
+	padding: 0;
+	border: none;
+	background: none;
+	box-shadow: none;
+	color: var(--link-color);
+	font-size: inherit;
+	cursor: pointer;
+}
+
+.tinymist-hover-action:hover {
+	background: none;
+	text-decoration: underline;
+}
+
+/* A path that Mod-click will open, while the modifier is held. */
+.tinymist-file-link {
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	cursor: pointer;
 }
 
 .tinymist-completion-info {
@@ -169,10 +221,146 @@
 	white-space: pre-wrap;
 }
 
+/* ---- Find and replace --------------------------------------------------- */
+
+/* The panel is built from the markup of a note's search bar
+   (`src/editor/search-panel.ts`), so Obsidian's stylesheet and the active
+   theme draw it. These rules only undo what CodeMirror's base theme adds
+   around it, and supply what a note gets from its own container.
+
+   Selectors are one class deeper than CodeMirror's `.ͼ2 .cm-…` rules, so they
+   win whichever stylesheet loads last. */
+
+.tinymist-editor .cm-editor {
+	/* CodeMirror paints its panel strip light or dark grey, with a border,
+	   from its own idea of the theme. A note's bar sits on the note itself. */
+	.cm-panels {
+		background-color: transparent;
+		color: var(--text-normal);
+		/* The editor sets its monospace font on everything inside it. */
+		font-family: var(--font-interface);
+	}
+
+	.cm-panels.cm-panels-top {
+		border-bottom: none;
+	}
+
+	/* The find widget floats over the top right of the text, as a code
+	   editor's does, instead of taking a strip across the editor. The strip
+	   CodeMirror inserts stays full width so the widget can sit at its end,
+	   but lets clicks through to the text around the widget. CodeMirror
+	   still counts the widget's height as a scroll margin, so the match it
+	   scrolls to is not hidden underneath. */
+	.cm-panels.cm-panels-top:has(> .tinymist-find-widget) {
+		position: absolute;
+		display: flex;
+		justify-content: flex-end;
+		pointer-events: none;
+	}
+
+	/* Drawn as Obsidian draws its menus and popovers. */
+	.document-search-container.tinymist-find-widget {
+		flex-direction: row;
+		align-items: stretch;
+		gap: var(--size-4-1);
+		width: min(35rem, 100% - var(--size-4-12));
+		margin: var(--size-4-2) var(--size-4-6) 0 var(--size-4-6);
+		padding: var(--size-4-1);
+		background-color: var(--background-primary);
+		border: var(--border-width) solid var(--background-modifier-border-hover);
+		border-radius: var(--radius-m);
+		box-shadow: var(--shadow-s);
+		pointer-events: auto;
+	}
+
+	/* The chevron spans both rows, so it stays put as replace opens. */
+	.tinymist-find-replace-toggle {
+		cursor: pointer;
+		align-self: stretch;
+		height: auto;
+		padding: 0 var(--size-2-1);
+	}
+
+	/* One grid for both rows, so the replace field lines up with the search
+	   field and its buttons sit under the counter. */
+	.tinymist-find-rows {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: var(--size-4-1) var(--size-4-2);
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+
+	.tinymist-find-widget .document-search,
+	.tinymist-find-widget.mod-replace-mode .document-replace {
+		display: contents;
+	}
+
+	.tinymist-find-widget .document-search-input,
+	.tinymist-find-widget .document-replace-input {
+		min-width: 0;
+	}
+
+	/* Match case, whole word and regexp sit inside the end of the field. */
+	.tinymist-find-widget .document-search-input {
+		position: relative;
+	}
+
+	.tinymist-find-widget .document-search-input input {
+		width: 100%;
+		padding-inline-end: calc(3 * (var(--icon-xs) + 2 * var(--size-2-2)) + var(--size-4-2));
+	}
+
+	.tinymist-search-options {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-end: var(--size-2-2);
+		gap: 0;
+	}
+
+	.tinymist-search-options .clickable-icon {
+		--icon-size: var(--icon-xs);
+		padding: var(--size-2-2);
+	}
+
+	.tinymist-find-actions,
+	.tinymist-find-widget .document-replace-buttons {
+		display: flex;
+		align-items: center;
+		gap: var(--size-4-1);
+	}
+
+	/* Obsidian puts the counter inside the field; here it stands beside it,
+	   wide enough for "No results" so the field keeps its width. */
+	.tinymist-find-widget .document-search-count {
+		position: static;
+		transform: none;
+		min-width: 5.5em;
+		white-space: nowrap;
+	}
+
+	/* Matches, as a note marks its current match: Obsidian's own
+	   `.obsidian-search-match-highlight`, a ring in the accent colour. That
+	   rule is scoped to Markdown editors, so it is restated here with the same
+	   variables. Like a note, only the current match is marked, or every
+	   match after Find all; CodeMirror's tint on the others is removed. */
+	.cm-searchMatch {
+		background-color: transparent;
+	}
+
+	.cm-searchMatch.cm-searchMatch-selected {
+		background-color: transparent;
+		border-radius: 2px;
+		box-shadow: 0 0 0 3px var(--text-accent);
+		mix-blend-mode: var(--highlight-mix-blend-mode);
+	}
+}
+
 /* Dark themes need a touch more opacity to register as a selection. */
 .theme-dark .tinymist-editor {
-	--tinymist-selection-alpha: 0.32;
-	--tinymist-selection-alpha-blurred: 0.18;
+	--tinymist-selection-alpha: 0.5;
+	--tinymist-selection-alpha-blurred: 0.28;
+	--tinymist-selection-match-alpha: 0.4;
 }
 
 /* ---- Preview ------------------------------------------------------------ */
@@ -277,6 +465,41 @@
 
 .tinymist-preview-message-line {
 	line-height: var(--line-height-normal);
+}
+
+/* Covers a frame that has nothing to show because the document does not
+   compile. Opaque, so a half-loaded frame cannot show through it. */
+.tinymist-preview-problem {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: var(--size-4-8);
+	background-color: var(--background-primary);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	line-height: var(--line-height-normal);
+	text-align: center;
+}
+
+/* ---- Outline ------------------------------------------------------------ */
+
+/* The tree uses Obsidian's own `tree-item` classes, so indentation, guides,
+   the fold arrow, and hover come from the theme, as they do in the core
+   Outline. Only what those classes leave out is here. */
+
+.tinymist-outline {
+	padding: var(--size-4-2) var(--size-4-3);
+}
+
+.tinymist-outline-item:focus-visible {
+	box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+	outline: none;
+}
+
+.tinymist-outline-item .tree-item-inner {
+	overflow-wrap: anywhere;
 }
 
 /* ---- Status bar --------------------------------------------------------- */

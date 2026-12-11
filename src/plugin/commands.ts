@@ -50,6 +50,25 @@ export function registerCommands(plugin: Plugin, runtime: TypstRuntime): void {
 		checkCallback: withActiveDocument((_view, vaultPath) => runtime.openPreview(vaultPath, 'here'))
 	})
 
+	// Keys pressed in the preview's frame never reach Obsidian, so moving the
+	// focus there is left to the reader rather than done on every tab switch:
+	// by clicking the preview's tab (see `TypstRuntime.onTabHeaderClick`) or,
+	// from the keyboard, with this command.
+	plugin.addCommand({
+		id: 'focus-preview',
+		name: 'Focus preview',
+		checkCallback: (checking) => {
+			const preview = runtime.previewToFocus()
+			if (!preview) {
+				return false
+			}
+			if (!checking) {
+				void runtime.focusPreview(preview)
+			}
+			return true
+		}
+	})
+
 	plugin.addCommand({
 		id: 'export-pdf',
 		name: 'Export PDF',
@@ -62,12 +81,36 @@ export function registerCommands(plugin: Plugin, runtime: TypstRuntime): void {
 		checkCallback: withActiveDocument((view) => runtime.formatDocument(view))
 	})
 
+	// What Mod-click and Mod-Shift-click on a path do, from the keyboard.
+	// Offered only while the cursor is in a string, where every path is.
+	plugin.addCommand({
+		id: 'open-linked-file',
+		name: 'Open linked file',
+		checkCallback: (checking) => runtime.activeEditor()?.followLinkAtCursor('here', checking) ?? false
+	})
+
+	plugin.addCommand({
+		id: 'open-linked-file-in-new-tab',
+		name: 'Open linked file in new tab',
+		checkCallback: (checking) => runtime.activeEditor()?.followLinkAtCursor('tab', checking) ?? false
+	})
+
 	plugin.addCommand({
 		id: 'show-project',
 		name: 'Show project root',
-		checkCallback: withActiveDocument((_view, vaultPath) => {
-			new Notice(`Project root: ${runtime.describeProjectFor(vaultPath)}`)
+		checkCallback: withActiveDocument(async (_view, vaultPath) => {
+			new Notice(await runtime.describeProjectFor(vaultPath))
 		})
+	})
+
+	// Unconditional, like Obsidian's own "Show outline": the view says when
+	// there is no Typst document to outline, and follows the next one opened.
+	plugin.addCommand({
+		id: 'show-outline',
+		name: 'Show document outline',
+		callback: () => {
+			void runtime.openOutline()
+		}
 	})
 
 	// Deliberately unconditional: the point of this command is to make a Typst

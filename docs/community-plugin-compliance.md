@@ -5,8 +5,8 @@ directory, checked against the _Developer policies_, _Submission requirements
 for plugins_, _Plugin guidelines_, and the _Manifest_ reference as of
 2026-09-17.
 
-Most of these are enforced mechanically: 29 `eslint-plugin-obsidianmd` rules,
-six of them type-aware, run under oxlint (`pnpm lint`), and the manifest rules
+Most of these are enforced mechanically: 32 `eslint-plugin-obsidianmd` rules,
+eight of them type-aware, run under oxlint (`pnpm lint`), and the manifest rules
 in `scripts/validate-manifest.mjs`. Both run in CI.
 
 **Status: published.** The plugin is listed in the community directory as
@@ -121,6 +121,7 @@ Every resource the plugin acquires, and where it is released.
 | Commands                       | `addCommand`              | Obsidian, on unload                                                   |
 | CodeMirror `EditorView`        | `TypstEditorView.onOpen`  | `destroy()` in `onClose`                                              |
 | Editor debounce timers         | On change/cursor move     | `cancelTimers` in `onClose`                                           |
+| Outline refresh timer          | `documentChanged`         | `cancelRefresh` in `onClose` and on retarget                          |
 | Preview iframe                 | `TypstPreviewView.render` | Navigated to `about:blank` and removed in `teardownFrame`             |
 | Preview server task            | `PreviewController.start` | `stop()` from the view's `onClose`; `forgetAll` on unload             |
 | Open document registrations    | `DocumentSession.open`    | `close` per document; `closeAll` on unload                            |

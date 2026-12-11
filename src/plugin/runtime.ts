@@ -4,8 +4,9 @@ import { DataFileEditorView, DATA_FILE_EDITOR_VIEW_TYPE } from '../editor/data-f
 import { requestFormattingEdits } from '../editor/language-features'
 import { SourceEditorView } from '../editor/source-editor-view'
 import { TypstEditorView, TYPST_EDITOR_VIEW_TYPE } from '../editor/typst-editor-view'
+import { TypstOutlineView, TYPST_OUTLINE_VIEW_TYPE } from '../outline/typst-outline-view'
 import { resolveDesktopHost, type DesktopHost } from '../platform/desktop'
-import { PreviewController } from '../preview/preview-controller'
+import { PreviewController, type PreviewSession } from '../preview/preview-controller'
 import {
 	TypstPreviewView,
 	TYPST_PREVIEW_VIEW_TYPE,
@@ -20,11 +21,14 @@ import { extensionOf, fileUriToAbsolutePath, absoluteToVaultPath, type VaultPath
 import { PdfExporter, announceExport } from '../typst/compiler/export'
 import { DiagnosticsStore } from '../typst/diagnostics/store'
 import { DocumentSession } from '../typst/documents/session'
-import { describeProject, resolveProject, vaultFileSystem } from '../typst/project/project'
+import { requestOutline, type OutlineHeading } from '../typst/outline/outline'
+import { resolveMainDocument, type MainDocumentSource } from '../typst/project/main-document'
+import { describeProject, resolveProject, vaultFileSystem, type TypstProject } from '../typst/project/project'
 import type { TinymistClient } from '../typst/tinymist/client'
 import type { InvertColorsStrategy, TinymistInitOptions } from '../typst/tinymist/config'
 import { TinymistManager, type TinymistState } from '../typst/tinymist/manager'
 import {
+	TINYMIST_COMMAND,
 	TINYMIST_NOTIFICATION,
 	type CompileStatusParams,
 	type WordsCount,
@@ -32,8 +36,11 @@ import {
 	type PublishDiagnosticsParams,
 	type ShowDocumentParams
 } from '../typst/tinymist/protocol'
+import { compileStatusNames, describeCompileProblem, shouldPinMain } from './compile-target'
 import { BIBLATEX_EXTENSION, DATA_EXTENSIONS, HAYAGRIVA_EXTENSIONS, TYPST_EXTENSION } from './constants'
-import { createFile, defaultNewFileFolder, isFolder } from './new-file'
+import { ExtensionClaims, describeConflicts } from './extension-claims'
+import { openLinkedFile, type LinkedFilePlacement } from './linked-files'
+import { createFile, defaultNewFileFolder, isFolder, reopenOutsideMarkdown, restoreTypedExtension } from './new-file'
 import { StatusBarItem, type CompilePhase } from './status-bar'
 
 /**
@@ -66,17 +73,42 @@ export class TypstRuntime {
 
 	private compilePhase: CompilePhase = 'idle'
 	private wordCount: WordsCount | null = null
+	/** Path of the document the latest compile status was for, as Tinymist reports it. */
+	private compiledPath: string | null = null
+	/** Each document's main document, as last worked out. See {@link mainDocumentFor}. */
+	private readonly mainDocuments = new Map<VaultPath, VaultPath>()
+	/**
+	 * The document last sent with `tinymist.pinMain`. `undefined` means not
+	 * known, as with a new client or once a primary preview has taken the
+	 * compiler, so the next sync pins whatever it finds.
+	 */
+	private pinnedMain: VaultPath | undefined = undefined
+	/** Serializes pins, so a slow one cannot land after a newer one. */
+	private pinning: Promise<void> = Promise.resolve()
 	private startupError: TypstError | null = null
 	/** Disposers for notification subscriptions bound to the current client. */
 	private clientSubscriptions: (() => void)[] = []
+	/**
+	 * The document outline views show: the Typst editor the user was last in.
+	 * Kept here rather than read off the workspace when needed, because by the
+	 * time an outline asks, the focus is usually on the outline itself.
+	 */
+	private outlineTarget: VaultPath | null = null
 	/** Extensions this plugin opens, as opposed to ones another plugin got first. */
-	private readonly claimedExtensions = new Set<string>()
+	private readonly extensions: ExtensionClaims
+	/** Conflicts found since the last notice, so one notice covers all of them. */
+	private unannouncedConflicts: string[] = []
+	/** Files created as Markdown and renamed to the extension typed for them. */
+	private readonly retypedFiles = new WeakSet<TFile>()
 
 	constructor(
 		private readonly app: App,
 		private readonly plugin: Plugin
 	) {
 		this.logger = new Logger(this.logSink, 'plugin')
+		this.extensions = new ExtensionClaims((extensions, viewType) => {
+			this.plugin.registerExtensions(extensions, viewType)
+		})
 	}
 
 	/* ---------------------------------------------------------------------- */
@@ -103,6 +135,7 @@ export class TypstRuntime {
 
 		this.registerViews()
 		this.registerWorkspaceEvents()
+		this.announceConflicts()
 
 		this.diagnostics.onChange((vaultPath) => {
 			this.forEachSourceView((view) => {
@@ -111,6 +144,7 @@ export class TypstRuntime {
 				}
 			})
 			this.updateStatusBar()
+			this.forEachPreviewView((view) => view.refreshCompileProblem())
 		})
 	}
 
@@ -150,39 +184,49 @@ export class TypstRuntime {
 			getDiagnostics: (vaultPath: VaultPath) => (this.settings.showDiagnostics ? this.diagnostics.get(vaultPath) : []),
 			onDocumentChanged: (vaultPath: VaultPath, text: string) => {
 				this.session?.change(vaultPath, text)
+				this.forEachOutline((view) => view.documentChanged(vaultPath))
 			},
 			onDocumentClosed: (vaultPath: VaultPath) => {
 				this.session?.close(vaultPath)
 				this.diagnostics.clear(vaultPath)
+				if (this.outlineTarget === vaultPath) {
+					this.setOutlineTarget(null)
+				}
 			}
 		}
 
-		this.plugin.registerView(
-			TYPST_EDITOR_VIEW_TYPE,
-			(leaf: WorkspaceLeaf) =>
-				new TypstEditorView(leaf, {
-					...documentSync,
-					logger: this.logger.child('editor'),
-					getClient: () => this.manager?.getClient() ?? null,
-					getDocumentUri: () => this.activeDocumentUri(),
-					onDocumentOpened: (vaultPath, text) => {
-						void this.onDocumentOpened(vaultPath, text)
-					},
-					onCursorMoved: (vaultPath, line, character) => {
-						void this.onCursorMoved(vaultPath, line, character)
-					},
-					onTogglePreviewRequested: (vaultPath) => {
-						void this.togglePreview(vaultPath).catch((error: unknown) => {
-							this.reportError(error)
-						})
-					},
-					onShowPreviewHereRequested: (vaultPath) => {
-						void this.openPreview(vaultPath, 'here').catch((error: unknown) => {
-							this.reportError(error)
-						})
-					}
-				})
-		)
+		this.plugin.registerView(TYPST_EDITOR_VIEW_TYPE, (leaf: WorkspaceLeaf) => {
+			const view: TypstEditorView = new TypstEditorView(leaf, {
+				...documentSync,
+				logger: this.logger.child('editor'),
+				getClient: () => this.manager?.getClient() ?? null,
+				// This editor's own document, not the active one: a path hovered
+				// in a split that is not focused must resolve against its own file.
+				getDocumentUri: () => (view.vaultPath && this.session ? this.session.uriFor(view.vaultPath) : null),
+				openLinkedFile: (uri, newTab) => {
+					void this.openLinkedFile(uri, newTab ? 'tab' : leaf).catch((error: unknown) => {
+						this.reportError(error)
+					})
+				},
+				onDocumentOpened: (vaultPath, text) => {
+					void this.onDocumentOpened(vaultPath, text)
+				},
+				onCursorMoved: (vaultPath, line, character) => {
+					void this.onCursorMoved(vaultPath, line, character)
+				},
+				onTogglePreviewRequested: (vaultPath) => {
+					void this.togglePreview(vaultPath).catch((error: unknown) => {
+						this.reportError(error)
+					})
+				},
+				onShowPreviewHereRequested: (vaultPath) => {
+					void this.openPreview(vaultPath, 'here').catch((error: unknown) => {
+						this.reportError(error)
+					})
+				}
+			})
+			return view
+		})
 
 		this.plugin.registerView(
 			TYPST_PREVIEW_VIEW_TYPE,
@@ -194,7 +238,19 @@ export class TypstRuntime {
 						this.releasePreview(vaultPath, requester)
 					},
 					previewStartsPinned: () => !this.settings.previewFollowsActiveDocument,
-					openSource: (vaultPath) => this.openSource(vaultPath)
+					openSource: (vaultPath) => this.openSource(vaultPath),
+					describeCompileProblem: (vaultPath) => this.describeCompileProblem(vaultPath)
+				})
+		)
+
+		this.plugin.registerView(
+			TYPST_OUTLINE_VIEW_TYPE,
+			(leaf: WorkspaceLeaf) =>
+				new TypstOutlineView(leaf, {
+					logger: this.logger.child('outline'),
+					currentDocument: () => this.outlineTarget,
+					requestOutline: (vaultPath) => this.requestOutline(vaultPath),
+					revealHeading: (vaultPath, heading) => this.revealHeading(vaultPath, heading)
 				})
 		)
 
@@ -215,63 +271,117 @@ export class TypstRuntime {
 
 		// Obsidian's own PDF view keeps `.pdf`, so an exported PDF opens exactly
 		// like any other PDF in the vault.
-		this.plugin.registerExtensions([TYPST_EXTENSION], TYPST_EDITOR_VIEW_TYPE)
-		this.claimedExtensions.add(TYPST_EXTENSION)
+		this.claimExtension(TYPST_EXTENSION, TYPST_EDITOR_VIEW_TYPE)
 		this.claimExtension(BIBLATEX_EXTENSION, DATA_FILE_EDITOR_VIEW_TYPE)
 		if (this.settings.openDataFiles) {
 			this.claimDataFiles()
 		}
 	}
 
-	/** Claims each data extension on its own, so losing one keeps the others. */
 	private claimDataFiles(): void {
 		for (const extension of DATA_EXTENSIONS) {
-			if (!this.ownsExtension(extension)) {
-				this.claimExtension(extension, DATA_FILE_EDITOR_VIEW_TYPE)
-			}
+			this.claimExtension(extension, DATA_FILE_EDITOR_VIEW_TYPE)
 		}
 	}
 
 	/**
 	 * Claims an extension that another plugin may already have.
 	 *
-	 * `.typ` is this plugin's reason to exist and is claimed unguarded. A
-	 * bibliography is not: a citation plugin may already open `.bib` files, and
-	 * Obsidian throws on a second claim, which would otherwise abort loading the
-	 * whole plugin over a secondary feature.
+	 * Every claim is guarded, `.typ` included. Obsidian throws on a second
+	 * claim, and an unguarded `.typ` claim used to abort loading the whole
+	 * plugin with nothing but "Failed to load plugin" to show for it. Losing
+	 * an extension now costs only that extension, and the user is told which.
 	 */
 	private claimExtension(extension: string, viewType: string): void {
-		try {
-			this.plugin.registerExtensions([extension], viewType)
-			this.claimedExtensions.add(extension)
-		} catch (error) {
-			this.logger.warn(
-				`Another plugin already opens .${extension} files; leaving them to it`,
-				error instanceof Error ? error.message : String(error)
-			)
+		const { outcome, reason } = this.extensions.claim(extension, viewType)
+		if (outcome === 'contested') {
+			this.logger.warn(`Another plugin already opens .${extension} files; leaving them to it`, reason)
+			this.unannouncedConflicts.push(extension)
+		}
+	}
+
+	/** One notice for every conflict found since the last one, and none when there is none. */
+	private announceConflicts(): void {
+		const paragraphs = describeConflicts(this.unannouncedConflicts)
+		this.unannouncedConflicts = []
+		if (paragraphs.length > 0) {
+			new Notice(paragraphs.join('\n\n'), 20_000)
 		}
 	}
 
 	/** True when files with this extension open in one of this plugin's editors. */
 	ownsExtension(extension: string): boolean {
-		return this.claimedExtensions.has(extension)
+		return this.extensions.owns(extension)
+	}
+
+	/** Extensions this plugin wants that another plugin opens instead. */
+	getContestedExtensions(): string[] {
+		return this.extensions.contestedExtensions()
+	}
+
+	/**
+	 * Asks for each contested extension again, once the user has disabled the
+	 * plugin that held it. Obsidian drops a plugin's extensions when it is
+	 * disabled, so this needs no restart. A conflict that remains is not
+	 * announced again: the settings row this is called from still shows it.
+	 */
+	retryContestedExtensions(): void {
+		// Set only once the views are registered, i.e. on a platform the
+		// plugin can serve at all.
+		if (!this.session) {
+			return
+		}
+		for (const extension of this.extensions.contestedExtensions()) {
+			this.claimExtension(extension, extension === TYPST_EXTENSION ? TYPST_EDITOR_VIEW_TYPE : DATA_FILE_EDITOR_VIEW_TYPE)
+		}
+		this.unannouncedConflicts = []
 	}
 
 	private registerWorkspaceEvents(): void {
+		// A click on a preview's tab moves the focus into the rendered document,
+		// in the main window and in any popout window opened later.
+		this.plugin.registerDomEvent(activeDocument, 'click', (event) => this.onTabHeaderClick(event))
 		this.plugin.registerEvent(
-			this.app.workspace.on('active-leaf-change', () => {
+			this.app.workspace.on('window-open', (win) => {
+				this.plugin.registerDomEvent(win.doc, 'click', (event) => this.onTabHeaderClick(event))
+			})
+		)
+
+		this.plugin.registerEvent(
+			this.app.workspace.on('active-leaf-change', (leaf) => {
 				this.updateStatusBar()
-				this.syncFollowingPreviews()
+				void this.syncFollowingPreviews()
+				this.syncPinnedMain()
+				this.syncOutlineTarget(leaf)
 			})
 		)
 
 		// `active-leaf-change` covers switching tabs; `file-open` covers the
 		// same tab being pointed at another file, which does not change leaf.
 		this.plugin.registerEvent(
-			this.app.workspace.on('file-open', () => {
-				this.syncFollowingPreviews()
+			this.app.workspace.on('file-open', (file) => {
+				void this.syncFollowingPreviews()
+				this.syncPinnedMain()
+				this.syncOutlineTarget(this.app.workspace.getMostRecentLeaf())
+				// The tab Obsidian opens for a renamed file can finish loading
+				// after the rename did, too late for the reopen that follows it.
+				if (file && this.retypedFiles.has(file)) {
+					void reopenOutsideMarkdown(this.app, file)
+				}
 			})
 		)
+
+		// `create` also fires once for every file while the vault loads; the
+		// API's advice for skipping that is to register once the layout is ready.
+		this.app.workspace.onLayoutReady(() => {
+			this.plugin.registerEvent(
+				this.app.vault.on('create', (file) => {
+					if (file instanceof TFile) {
+						void this.onFileCreated(file)
+					}
+				})
+			)
+		})
 
 		// Obsidian's "New note" only ever makes Markdown, and its dropdown is
 		// not extensible, so this is the supported way to offer a Typst file
@@ -320,6 +430,7 @@ export class TypstRuntime {
 			this.app.vault.on('rename', (file, oldPath) => {
 				if (file instanceof TFile) {
 					this.onFileRenamed(oldPath, file.path)
+					this.onProjectFilesChanged()
 				}
 			})
 		)
@@ -329,9 +440,21 @@ export class TypstRuntime {
 				if (file instanceof TFile) {
 					this.session?.close(file.path)
 					this.diagnostics.clear(file.path)
+					this.onProjectFilesChanged()
 				}
 			})
 		)
+	}
+
+	/** Turns `paper.typ.md`, made by Obsidian's quick switcher, into `paper.typ`. */
+	private async onFileCreated(file: TFile): Promise<void> {
+		try {
+			if (await restoreTypedExtension(this.app, file, (extension) => this.ownsExtension(extension))) {
+				this.retypedFiles.add(file)
+			}
+		} catch (error) {
+			this.reportError(error)
+		}
 	}
 
 	/**
@@ -348,8 +471,24 @@ export class TypstRuntime {
 		} else {
 			this.session?.close(oldPath)
 		}
+		if (this.outlineTarget === oldPath) {
+			this.setOutlineTarget(extensionOf(newPath) === TYPST_EXTENSION ? newPath : null)
+		}
 		// Tinymist does not retract diagnostics for a URI it stops seeing.
 		this.diagnostics.clear(oldPath)
+	}
+
+	/**
+	 * A rename or delete can change any document's main document, or remove
+	 * the pinned one. The pin is forgotten as well as the cache: Obsidian
+	 * fires no `file-open` for a rename, so nothing else would replace a pin
+	 * on a path that no longer exists, and the focused document would go
+	 * undiagnosed until focus moved.
+	 */
+	private onProjectFilesChanged(): void {
+		this.mainDocuments.clear()
+		this.pinnedMain = undefined
+		this.syncPinnedMain()
 	}
 
 	private createManager(host: DesktopHost): TinymistManager {
@@ -372,6 +511,7 @@ export class TypstRuntime {
 				this.disposeClientSubscriptions()
 				this.session?.detach()
 				this.previews.forgetAll()
+				this.pinnedMain = undefined
 			}
 		})
 	}
@@ -406,14 +546,22 @@ export class TypstRuntime {
 			}),
 			client.onNotification(TINYMIST_NOTIFICATION.previewDispose, (params) => {
 				const taskId = (params as { taskId?: string } | undefined)?.taskId
-				if (taskId) {
-					this.previews.forgetTask(taskId)
+				if (taskId && this.previews.forgetTask(taskId)?.isPrimary) {
+					this.releaseCompiler()
 				}
 			})
 		)
 
 		this.session?.attach(client)
+		this.pinnedMain = undefined
+		this.compiledPath = null
+		this.syncPinnedMain()
 		this.updateStatusBar()
+		// After `attach`, so the documents are open on the new server before
+		// their outline is asked for.
+		this.forEachOutline((view) => {
+			void view.refresh()
+		})
 	}
 
 	private disposeClientSubscriptions(): void {
@@ -438,6 +586,21 @@ export class TypstRuntime {
 	}
 
 	private onCompileStatus(params: CompileStatusParams): void {
+		this.compiledPath = params.path
+		if (params.status !== 'compiling') {
+			for (const previewed of this.previews.trackedPaths()) {
+				if (
+					this.compileStatusNames(previewed, params.path) &&
+					this.previews.noteCompile(previewed, params.status === 'compileSuccess')
+				) {
+					this.forEachPreviewView((view) => {
+						if (view.getPreviewedPath() === previewed) {
+							view.refreshCompileProblem()
+						}
+					})
+				}
+			}
+		}
 		switch (params.status) {
 			case 'compiling':
 				this.compilePhase = 'compiling'
@@ -507,15 +670,28 @@ export class TypstRuntime {
 			return false
 		}
 
+		return await this.revealInEditor(vaultPath, line, character, 'preview')
+	}
+
+	/**
+	 * Puts the caret at a position in a document's editor, opening the
+	 * document first if no tab shows it.
+	 */
+	private async revealInEditor(vaultPath: VaultPath, line: number, character: number, origin: 'preview' | 'outline'): Promise<boolean> {
 		const open = this.findEditorFor(vaultPath)
 		if (open) {
-			open.revealPosition(line, character)
+			// From the outline the sidebar has the focus, and the editor's tab
+			// may not be the one in front.
+			if (origin === 'outline') {
+				this.app.workspace.setActiveLeaf(open.leaf, { focus: true })
+			}
+			open.revealPosition(line, character, origin)
 			return true
 		}
 
 		await this.openSource(vaultPath)
 		const opened = this.findEditorFor(vaultPath)
-		opened?.revealPosition(line, character)
+		opened?.revealPosition(line, character, origin)
 		return opened !== null
 	}
 
@@ -526,10 +702,11 @@ export class TypstRuntime {
 		}
 		const client = this.manager?.getClient()
 		const session = this.session
-		if (!client || !session || !this.previews.getSession(vaultPath)) {
+		const previewed = this.knownMainDocumentFor(vaultPath)
+		if (!client || !session || !this.previews.getSession(previewed)) {
 			return
 		}
-		await this.previews.scrollToSource(client, vaultPath, session.absolutePathFor(vaultPath), line, character)
+		await this.previews.scrollToSource(client, previewed, session.absolutePathFor(vaultPath), line, character)
 	}
 
 	private async onDocumentOpened(vaultPath: VaultPath, text: string): Promise<void> {
@@ -541,12 +718,17 @@ export class TypstRuntime {
 		// Register the buffer first so nothing is lost if the server is slow.
 		session.open(vaultPath, text)
 		this.updateStatusBar()
+		if (this.activeEditor()?.vaultPath === vaultPath) {
+			this.setOutlineTarget(vaultPath)
+		}
 
 		try {
 			await this.ensureServer()
 		} catch (error) {
 			this.reportError(error)
+			return
 		}
+		this.syncPinnedMain()
 	}
 
 	/* ---------------------------------------------------------------------- */
@@ -576,11 +758,15 @@ export class TypstRuntime {
 	/**
 	 * Opens (or focuses) the preview for a document.
 	 *
+	 * What is previewed is the document's main document, so a chapter shows as
+	 * part of the whole and renders with its citations resolved.
+	 *
 	 * A preview that is already open wins over the requested location: one
 	 * Tinymist task serves one document, and a second frame on the same server
 	 * would show the same page twice for no gain.
 	 */
-	async openPreview(vaultPath: VaultPath, location: PreviewLocation = 'split'): Promise<void> {
+	async openPreview(documentPath: VaultPath, location: PreviewLocation = 'split'): Promise<void> {
+		const vaultPath = await this.mainDocumentFor(documentPath)
 		const existing = this.findPreviewFor(vaultPath)
 		if (existing) {
 			await this.app.workspace.revealLeaf(existing.leaf)
@@ -608,18 +794,26 @@ export class TypstRuntime {
 	}
 
 	/**
-	 * Re-points every unpinned preview at the document being edited.
+	 * Re-points every unpinned preview at the document being edited, or at its
+	 * main document. Moving between chapters of one project therefore leaves
+	 * the preview where it is, rather than restarting it.
 	 *
 	 * Reads each leaf's stored state rather than its view: Obsidian defers the
 	 * views of leaves that are not visible, so a background preview has no view
 	 * object to ask and would otherwise come back showing a document the reader
 	 * left long ago.
 	 */
-	private syncFollowingPreviews(): void {
-		const activePath = this.activeEditor()?.vaultPath
-		if (!activePath) {
+	private async syncFollowingPreviews(): Promise<void> {
+		const editingPath = this.activeEditor()?.vaultPath
+		if (!editingPath) {
 			// The focus is on a preview, a Markdown note, or nothing at all.
 			// None of those mean "stop showing what I was just editing".
+			return
+		}
+		const activePath = await this.mainDocumentFor(editingPath)
+		if (this.activeEditor()?.vaultPath !== editingPath) {
+			// The reader moved on while the project was being read; the event
+			// for where they went does this instead.
 			return
 		}
 
@@ -664,10 +858,81 @@ export class TypstRuntime {
 		if (stillShown) {
 			return
 		}
-		void this.previews.stop(this.manager?.getClient() ?? null, vaultPath)
+		void this.stopPreview(vaultPath)
 	}
 
-	async togglePreview(vaultPath: VaultPath): Promise<void> {
+	private async stopPreview(vaultPath: VaultPath): Promise<void> {
+		const wasPrimary = this.previews.getSession(vaultPath)?.isPrimary === true
+		await this.previews.stop(this.manager?.getClient() ?? null, vaultPath)
+		if (wasPrimary) {
+			this.releaseCompiler()
+		}
+	}
+
+	/**
+	 * After a primary preview ends, whether stopped here or disposed by
+	 * Tinymist. The compiler stays locked on that task's document until
+	 * something pins it elsewhere (verified against 0.15.8), so without a new
+	 * pin an edit to any other file would go undiagnosed.
+	 */
+	private releaseCompiler(): void {
+		this.pinnedMain = undefined
+		this.syncPinnedMain()
+	}
+
+	/**
+	 * The preview "Focus preview" acts on: the active one, or else the one
+	 * showing the document being edited (or its main document). `null` when neither has a rendered
+	 * document to focus.
+	 */
+	previewToFocus(): TypstPreviewView | null {
+		const active = this.app.workspace.getActiveViewOfType(TypstPreviewView)
+		const vaultPath = this.activeEditor()?.vaultPath
+		// A chapter's preview shows its main document, so look it up by that.
+		const preview = active ?? (vaultPath ? this.findPreviewFor(this.knownMainDocumentFor(vaultPath)) : null)
+		return preview?.hasFrame() ? preview : null
+	}
+
+	/**
+	 * Focuses a preview's document when its tab is clicked, so its keys work
+	 * without running **Focus preview** first.
+	 *
+	 * Only a click on the tab: switching to the preview from the keyboard, or
+	 * by any other route, leaves the focus in Obsidian, where its hotkeys still
+	 * work. Keys pressed in the frame never reach Obsidian. Tab headers are not
+	 * part of Obsidian's API, so they are recognised by the classes Obsidian and
+	 * every theme style them by.
+	 */
+	private onTabHeaderClick(event: MouseEvent): void {
+		if (event.button !== 0) {
+			return
+		}
+		const node = event.targetNode
+		const target = node?.instanceOf(HTMLElement) ? node : null
+		const header = target?.closest('.workspace-tab-header')
+		if (!header || target?.closest('.workspace-tab-header-inner-close-button')) {
+			return
+		}
+		// After Obsidian has handled the click, which activates the tab and
+		// focuses it.
+		window.setTimeout(() => {
+			const preview = this.app.workspace.getActiveViewOfType(TypstPreviewView)
+			// The clicked tab is the active one, and in the same tab group.
+			if (preview?.hasFrame() && header.closest('.workspace-tabs')?.contains(preview.containerEl)) {
+				preview.focusFrame()
+			}
+		}, 0)
+	}
+
+	async focusPreview(preview: TypstPreviewView): Promise<void> {
+		// Revealed first: activating the leaf afterwards would take the focus
+		// back out of the frame.
+		await this.app.workspace.revealLeaf(preview.leaf)
+		preview.focusFrame()
+	}
+
+	async togglePreview(documentPath: VaultPath): Promise<void> {
+		const vaultPath = await this.mainDocumentFor(documentPath)
 		const existing = this.findPreviewFor(vaultPath)
 		if (existing) {
 			existing.leaf.detach()
@@ -692,12 +957,123 @@ export class TypstRuntime {
 			}
 		}
 
-		const preview = await this.previews.start(client, vaultPath, session.absolutePathFor(vaultPath), {
-			refreshOnType: this.settings.previewRefresh === 'onType',
-			partialRendering: this.settings.previewPartialRendering,
-			invertColors: this.resolveInvertColors(themeOverride)
-		})
+		let preview: PreviewSession
+		try {
+			preview = await this.previews.start(client, vaultPath, session.absolutePathFor(vaultPath), {
+				refreshOnType: this.settings.previewRefresh === 'onType',
+				partialRendering: this.settings.previewPartialRendering,
+				invertColors: this.resolveInvertColors(themeOverride)
+			})
+		} catch (error) {
+			// Pins were held back while it was starting, and a start that failed
+			// part way may still have moved the compiler.
+			this.releaseCompiler()
+			throw error
+		}
+		if (preview.isPrimary) {
+			// Starting it moved the compiler onto this document, whatever was
+			// pinned before.
+			this.pinnedMain = undefined
+		}
 		return preview.url
+	}
+
+	/**
+	 * Why a preview's frame is empty, when the reason is that its document has
+	 * never compiled since the preview started.
+	 */
+	private describeCompileProblem(vaultPath: VaultPath): string | null {
+		if (this.previews.renderState(vaultPath) !== 'failing') {
+			return null
+		}
+		const root = this.projectFor(vaultPath).root
+		const { errors } = this.diagnostics.summarizeWhere((path) => root.length === 0 || path.startsWith(`${root}/`))
+		return describeCompileProblem(root, errors)
+	}
+
+	/**
+	 * The file Tinymist should compile for a document: its project's entry
+	 * point when that includes the document, and the document itself
+	 * otherwise. See `typst/project/main-document.ts`.
+	 */
+	private async mainDocumentFor(vaultPath: VaultPath): Promise<VaultPath> {
+		let main = vaultPath
+		try {
+			main = await resolveMainDocument(this.mainDocumentSource(), vaultPath, this.projectFor(vaultPath))
+		} catch (error) {
+			this.logger.debug('Working out the main document failed', error)
+		}
+		const known = this.knownMainDocumentFor(vaultPath)
+		this.mainDocuments.set(vaultPath, main)
+		if (known !== main) {
+			if (main !== vaultPath) {
+				this.logger.debug('Compiling through the main document', `${vaultPath} -> ${main}`)
+			}
+			// The status bar may have judged this document by itself, before
+			// its main document was known, and a pin that does not change
+			// triggers no compile that would correct it.
+			this.updateStatusBar()
+		}
+		return main
+	}
+
+	/** {@link mainDocumentFor} without reading anything, for hot paths such as caret moves. */
+	private knownMainDocumentFor(vaultPath: VaultPath): VaultPath {
+		return this.mainDocuments.get(vaultPath) ?? vaultPath
+	}
+
+	private mainDocumentSource(): MainDocumentSource {
+		const vault = this.app.vault
+		return {
+			exists: (vaultPath) => vault.getAbstractFileByPath(vaultPath) !== null,
+			read: async (vaultPath) => {
+				// An open buffer first: an `#include` typed into `main.typ` a
+				// moment ago counts before it is saved, as it does for Tinymist.
+				const open = this.session?.textOf(vaultPath) ?? null
+				if (open !== null) {
+					return open
+				}
+				const file = vault.getFileByPath(vaultPath)
+				return file ? await vault.cachedRead(file) : null
+			}
+		}
+	}
+
+	/**
+	 * Points Tinymist's compiler at the active document's main document, so a
+	 * chapter is diagnosed as part of the whole document rather than alone.
+	 *
+	 * The active document is pinned even when it is its own main document.
+	 * Unpinned, Tinymist compiles whichever document was last opened or edited,
+	 * which is not necessarily the one on screen.
+	 */
+	private syncPinnedMain(): void {
+		this.pinning = this.pinning
+			.then(() => this.applyPinnedMain())
+			.catch((error: unknown) => {
+				this.logger.debug('Pinning the main document failed', error)
+			})
+	}
+
+	private async applyPinnedMain(): Promise<void> {
+		const activePath = this.activeEditor()?.vaultPath
+		// No document in focus means nothing new to compile. See
+		// `shouldPinMain` for the rest.
+		if (!activePath || this.previews.holdsCompiler()) {
+			return
+		}
+		const main = await this.mainDocumentFor(activePath)
+		const client = this.manager?.getClient()
+		const session = this.session
+		if (!client || !session || !client.supportsCommand(TINYMIST_COMMAND.pinMain)) {
+			return
+		}
+		// Decided only now: a preview can start while the project is being read.
+		if (!shouldPinMain(main, this.pinnedMain, this.previews.holdsCompiler())) {
+			return
+		}
+		await client.executeCommand(TINYMIST_COMMAND.pinMain, [session.absolutePathFor(main)], 10_000)
+		this.pinnedMain = main
 	}
 
 	/**
@@ -789,6 +1165,24 @@ export class TypstRuntime {
 		}
 	}
 
+	/**
+	 * Shows the Typst outline in the right sidebar, where Obsidian's own
+	 * Outline goes, reusing the leaf when one is already open.
+	 */
+	async openOutline(): Promise<void> {
+		const existing = this.app.workspace.getLeavesOfType(TYPST_OUTLINE_VIEW_TYPE)[0]
+		if (existing) {
+			await this.app.workspace.revealLeaf(existing)
+			return
+		}
+		const leaf = this.app.workspace.getRightLeaf(false)
+		if (!leaf) {
+			return
+		}
+		await leaf.setViewState({ type: TYPST_OUTLINE_VIEW_TYPE, active: true })
+		await this.app.workspace.revealLeaf(leaf)
+	}
+
 	/** Reveals the source document for a preview, reusing an open tab. */
 	async openSource(vaultPath: VaultPath): Promise<void> {
 		const file = this.app.vault.getFileByPath(vaultPath)
@@ -805,6 +1199,15 @@ export class TypstRuntime {
 		}
 
 		await this.app.workspace.getLeaf(false).openFile(file)
+	}
+
+	/** Opens a file a Typst document links to, as resolved by Tinymist. */
+	async openLinkedFile(uri: string, placement: LinkedFilePlacement): Promise<void> {
+		const host = this.host
+		if (!host) {
+			return
+		}
+		await openLinkedFile(this.app, host.vaultBasePath, uri, placement)
 	}
 
 	/** Creates an empty file in a folder and opens it. */
@@ -824,13 +1227,25 @@ export class TypstRuntime {
 		await this.createFileIn(defaultNewFileFolder(this.app), extension)
 	}
 
-	/** Describes the project a document belongs to, for the command palette. */
-	describeProjectFor(vaultPath: VaultPath): string {
-		const project = resolveProject(vaultFileSystem(this.app.vault), vaultPath, {
+	/**
+	 * Describes the project a document belongs to, and the main document it
+	 * compiles through when that is another file, for the command palette.
+	 */
+	async describeProjectFor(vaultPath: VaultPath): Promise<string> {
+		const root = `Project root: ${describeProject(this.projectFor(vaultPath))}`
+		const main = await this.mainDocumentFor(vaultPath)
+		return main === vaultPath ? root : `${root}\nCompiled as part of: ${main}`
+	}
+
+	private projectFor(vaultPath: VaultPath): TypstProject {
+		return resolveProject(vaultFileSystem(this.app.vault), vaultPath, {
 			strategy: this.settings.projectRootStrategy,
 			customRoot: this.settings.customProjectRoot
 		})
-		return describeProject(project)
+	}
+
+	private compileStatusNames(vaultPath: VaultPath, reportedPath: string): boolean {
+		return compileStatusNames(this.projectFor(vaultPath).root, vaultPath, reportedPath)
 	}
 
 	/* ---------------------------------------------------------------------- */
@@ -868,7 +1283,14 @@ export class TypstRuntime {
 		// the setting's description says. `session` is set only once the views
 		// are registered, i.e. on a platform the plugin can serve at all.
 		if (this.settings.openDataFiles && this.session) {
+			// Runs on every settings change, which retries a contested data
+			// extension each time; only a newly found conflict is announced.
 			this.claimDataFiles()
+			this.announceConflicts()
+		} else if (!this.settings.openDataFiles) {
+			// The user has chosen to leave these to the other plugin, so the
+			// conflict is no longer one. Turning it back on announces it again.
+			this.extensions.forget(DATA_EXTENSIONS)
 		}
 
 		// Tinymist reads most of this at initialize time, so a restart is the
@@ -923,14 +1345,6 @@ export class TypstRuntime {
 		return view ?? null
 	}
 
-	private activeDocumentUri(): string | null {
-		const vaultPath = this.activeEditor()?.vaultPath
-		if (!vaultPath || !this.session) {
-			return null
-		}
-		return this.session.uriFor(vaultPath)
-	}
-
 	private vaultPathForUri(uri: string): VaultPath | null {
 		const host = this.host
 		if (!host) {
@@ -959,6 +1373,68 @@ export class TypstRuntime {
 		return null
 	}
 
+	private forEachPreviewView(callback: (view: TypstPreviewView) => void): void {
+		for (const leaf of this.app.workspace.getLeavesOfType(TYPST_PREVIEW_VIEW_TYPE)) {
+			if (leaf.view instanceof TypstPreviewView) {
+				callback(leaf.view)
+			}
+		}
+	}
+
+	/* ---------------------------------------------------------------------- */
+	/* Outline                                                                */
+	/* ---------------------------------------------------------------------- */
+
+	/**
+	 * Decides what the outline shows after the focus moves, the way Obsidian's
+	 * Outline does for notes: a Typst editor is followed, and any other file
+	 * in the main area clears it. Focus moving to a sidebar, the outline
+	 * itself included, or to a Typst preview changes nothing, so the outline
+	 * can be used without losing the document it is showing.
+	 */
+	private syncOutlineTarget(leaf: WorkspaceLeaf | null): void {
+		const view = leaf?.view
+		if (view instanceof TypstEditorView) {
+			this.setOutlineTarget(view.vaultPath)
+			return
+		}
+		if (!leaf || leaf.getRoot() !== this.app.workspace.rootSplit || view instanceof TypstPreviewView) {
+			return
+		}
+		this.setOutlineTarget(null)
+	}
+
+	private setOutlineTarget(vaultPath: VaultPath | null): void {
+		this.outlineTarget = vaultPath
+		this.forEachOutline((view) => view.follow(vaultPath))
+	}
+
+	private async requestOutline(vaultPath: VaultPath): Promise<OutlineHeading[] | null> {
+		const client = this.manager?.getClient()
+		const session = this.session
+		if (!client || !session) {
+			return null
+		}
+		return await requestOutline(client, session.uriFor(vaultPath))
+	}
+
+	private async revealHeading(vaultPath: VaultPath, heading: OutlineHeading): Promise<void> {
+		try {
+			await this.revealInEditor(vaultPath, heading.position.line, heading.position.character, 'outline')
+		} catch (error) {
+			this.reportError(error)
+		}
+	}
+
+	/** Every outline view that has been constructed; a deferred one reads the target when it opens. */
+	private forEachOutline(callback: (view: TypstOutlineView) => void): void {
+		for (const leaf of this.app.workspace.getLeavesOfType(TYPST_OUTLINE_VIEW_TYPE)) {
+			if (leaf.view instanceof TypstOutlineView) {
+				callback(leaf.view)
+			}
+		}
+	}
+
 	/** Every open editor Tinymist is kept in step with, data files included. */
 	private forEachSourceView(callback: (view: SourceEditorView) => void): void {
 		for (const viewType of [TYPST_EDITOR_VIEW_TYPE, DATA_FILE_EDITOR_VIEW_TYPE]) {
@@ -977,12 +1453,20 @@ export class TypstRuntime {
 	}
 
 	private updateStatusBar(): void {
-		const active = this.activeEditor()
-		const vaultPath = active?.vaultPath ?? null
+		// Opening a preview focuses it, and the status bar then has to describe
+		// the previewed document, not fall back to saying nothing is wrong.
+		const vaultPath =
+			this.activeEditor()?.vaultPath ?? this.app.workspace.getActiveViewOfType(TypstPreviewView)?.getPreviewedPath() ?? null
+		// A failed compile is about this document only when it compiled this
+		// document's main document; a preview pinned elsewhere compiles another.
+		const compiled = this.compiledPath
+		const failedHere =
+			vaultPath !== null && compiled !== null && this.compileStatusNames(this.knownMainDocumentFor(vaultPath), compiled)
+		const compilePhase = this.compilePhase === 'error' && !failedHere ? 'idle' : this.compilePhase
 
 		this.statusBar?.update({
 			serverState: this.startupError ? 'failed' : (this.manager?.getState().kind ?? 'stopped'),
-			compilePhase: this.compilePhase,
+			compilePhase,
 			diagnostics: vaultPath ? this.diagnostics.summarize(vaultPath) : { errors: 0, warnings: 0, total: 0 },
 			hasActiveDocument: vaultPath !== null,
 			wordCount: this.wordCount

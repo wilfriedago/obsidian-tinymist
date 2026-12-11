@@ -58,6 +58,26 @@ export function shouldRetargetPreview(state: PreviewViewState | undefined, activ
 	return (state?.vaultPath ?? null) !== activePath
 }
 
+/**
+ * What to post to a loaded preview frame so it follows a new task on its own
+ * page, rather than being reloaded.
+ *
+ * Tinymist's preview frontend listens for a `reconnect` message, which VS Code
+ * also uses: it swaps the websocket and keeps the rendered pages, and so the
+ * reader's scroll position. Each task serves its websocket from the root of the
+ * same loopback origin as the page. The message goes only to the origin the
+ * frame was loaded from, and is posted rather than injected, so the frame stays
+ * isolated.
+ */
+export function previewReconnect(frameOrigin: string, nextUrl: string): { targetOrigin: string; message: Record<string, unknown> } {
+	const socket = new URL('/', nextUrl)
+	socket.protocol = socket.protocol === 'https:' ? 'wss:' : 'ws:'
+	return {
+		targetOrigin: new URL(frameOrigin).origin,
+		message: { type: 'reconnect', url: socket.href, mode: 'Doc', isContentPreview: false }
+	}
+}
+
 export interface TypstPreviewHost {
 	/** Resolves a preview URL, starting a task if needed. */
 	resolvePreviewUrl(vaultPath: VaultPath, themeOverride: PreviewThemeOverride): Promise<string>
@@ -70,6 +90,11 @@ export interface TypstPreviewHost {
 	previewStartsPinned(): boolean
 	/** Opens the source document beside this preview. */
 	openSource(vaultPath: VaultPath): Promise<void>
+	/**
+	 * Why the frame is empty, when it is empty because the document does not
+	 * compile, or `null`. Plain text.
+	 */
+	describeCompileProblem(vaultPath: VaultPath): string | null
 	readonly logger: Logger
 }
 
@@ -81,10 +106,20 @@ export class TypstPreviewView extends ItemView {
 	private frame: HTMLIFrameElement | null = null
 	private statusEl: HTMLElement | null = null
 	private bodyEl: HTMLElement | null = null
+	private problemEl: HTMLElement | null = null
 	private themeButton: HTMLElement | null = null
 	private pinButton: HTMLElement | null = null
 	/** URL the current frame is showing, so an identical render is a no-op. */
 	private frameUrl: string | null = null
+	/**
+	 * Where the frame's page came from. A reconnect keeps that page, so this
+	 * stays the first task's origin after `frameUrl` has moved on.
+	 */
+	private frameOrigin: string | null = null
+	/** The document the frame shows. A new task for it can reconnect in place. */
+	private framePath: VaultPath | null = null
+	/** Set once the frame has loaded, when its frontend can take a message. */
+	private frameLoaded = false
 	/** Serializes renders; two concurrent ones would build two frames. */
 	private rendering: Promise<void> = Promise.resolve()
 
@@ -173,6 +208,13 @@ export class TypstPreviewView extends ItemView {
 		// The body is created first so the toolbar, which floats above it, is
 		// painted on top without needing a stacking-context workaround.
 		this.bodyEl = this.contentEl.createDiv({ cls: 'tinymist-preview-body' })
+		// Above the frame rather than in place of it: the frame has to stay
+		// connected so the first compile that succeeds can render into it.
+		this.problemEl = this.contentEl.createDiv({
+			cls: 'tinymist-preview-problem',
+			attr: { role: 'status' }
+		})
+		this.problemEl.hide()
 		const toolbar = this.contentEl.createDiv({ cls: 'tinymist-preview-toolbar' })
 
 		const reload = toolbar.createEl('button', {
@@ -293,6 +335,19 @@ export class TypstPreviewView extends ItemView {
 		// away the rendered document and the reader's scroll position.
 		if (this.frame && this.frameUrl === url) {
 			this.setStatus('Live')
+			this.refreshCompileProblem()
+			return
+		}
+
+		// The same document on a new task, as after a theme change. Reloading
+		// would return the reader to the first page, so the frame is told to
+		// follow the new task instead. Until the frame has loaded, nothing in it
+		// is listening, and it is reloaded as before.
+		if (this.frame?.contentWindow && this.frameLoaded && this.framePath === path && this.frameOrigin) {
+			const { targetOrigin, message } = previewReconnect(this.frameOrigin, url)
+			this.frame.contentWindow.postMessage(message, targetOrigin)
+			this.frameUrl = url
+			this.setStatus('Live')
 			return
 		}
 
@@ -300,6 +355,11 @@ export class TypstPreviewView extends ItemView {
 		body.empty()
 
 		const frame = body.createEl('iframe', { cls: 'tinymist-preview-frame' })
+		this.registerDomEvent(frame, 'load', () => {
+			if (this.frame === frame) {
+				this.frameLoaded = true
+			}
+		})
 		frame.setAttribute('src', url)
 		frame.setAttribute('title', this.getDisplayText())
 		// The frame is a separate origin already; referrer and feature access
@@ -308,8 +368,26 @@ export class TypstPreviewView extends ItemView {
 		frame.setAttribute('allow', '')
 		this.frame = frame
 		this.frameUrl = url
+		this.frameOrigin = new URL(url).origin
+		this.framePath = path
 
 		this.setStatus('Live')
+		this.refreshCompileProblem()
+	}
+
+	/**
+	 * Explains an empty frame. A document that fails its first compile renders
+	 * nothing, and a blank pane looks the same as a broken plugin.
+	 */
+	refreshCompileProblem(): void {
+		const panel = this.problemEl
+		if (!panel) {
+			return
+		}
+		const message = this.frame && this.vaultPath ? this.host.describeCompileProblem(this.vaultPath) : null
+		// textContent only, like every other message here.
+		panel.textContent = message ?? ''
+		panel.toggle(message !== null)
 	}
 
 	/** Shows a plain-text message in place of the frame. */
@@ -340,10 +418,33 @@ export class TypstPreviewView extends ItemView {
 			this.frame = null
 		}
 		this.frameUrl = null
+		this.frameOrigin = null
+		this.framePath = null
+		this.frameLoaded = false
+		this.refreshCompileProblem()
 	}
 
 	getPreviewedPath(): VaultPath | null {
 		return this.vaultPath
+	}
+
+	/** Whether a rendered document is showing, rather than a message. */
+	hasFrame(): boolean {
+		return this.frame !== null
+	}
+
+	/**
+	 * Moves keyboard focus into the rendered document.
+	 *
+	 * Keys pressed there go to Tinymist's preview frontend, which scrolls on
+	 * `j`/`k` and `h`/`l` and zooms on Ctrl/Cmd `=`/`-`. They also stop reaching
+	 * Obsidian, hotkeys included, until Tab or a click moves focus back out.
+	 * That is why the reader asks for it, by clicking the preview's tab or
+	 * running **Focus preview**, and it is not done whenever the preview
+	 * becomes active.
+	 */
+	focusFrame(): void {
+		this.frame?.focus()
 	}
 
 	/**
@@ -387,7 +488,8 @@ export class TypstPreviewView extends ItemView {
 	 *
 	 * Tinymist fixes colour inversion when the preview task starts, so each
 	 * step replaces the task. That costs a recompile, which is why this is a
-	 * deliberate button press rather than something tied to scrolling.
+	 * deliberate button press rather than something tied to scrolling. The
+	 * frame follows the new task in place, so the reader keeps their page.
 	 */
 	private async cycleTheme(): Promise<void> {
 		const next: PreviewThemeOverride = this.themeOverride === null ? 'light' : this.themeOverride === 'light' ? 'dark' : null

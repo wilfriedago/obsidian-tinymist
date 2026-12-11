@@ -81,6 +81,13 @@ These are documented rather than fixed, and are not news:
   package makes Tinymist download it. That is Typst's behaviour, outside this
   plugin's control, and the only route by which anything here reaches the
   internet.
+- **A symlink in the vault reaches what it points to.** Typst refuses a `..`
+  that climbs out of its root, but it follows a symlink below the root (checked
+  with Tinymist 0.15.14), so a document can read a folder outside the vault
+  through a link inside it. That holds for the vault root as much as for a
+  custom project root. Spotting such a link would take the filesystem access
+  this plugin deliberately does not have; a vault that holds one has already
+  been arranged by someone who can write to it.
 
 See [docs/risks.md](docs/risks.md) for the wider list, including weak points
 that are not security issues.
@@ -103,5 +110,7 @@ have code execution on your machine; and the accepted items listed above.
 - `main.js` is a plain esbuild bundle. It is minified, never obfuscated, and
   the full source is in this repository.
 - The plugin does not self-update, and never downloads or updates Tinymist.
-- Runtime dependencies are kept to one: `codemirror-lang-typst`, for syntax
-  highlighting. Dependabot watches it.
+- Runtime dependencies are kept to two, both for syntax highlighting and both
+  bundled into `main.js`: `codemirror-lang-typst` for Typst, and
+  `@codemirror/legacy-modes` for YAML and TOML data files. Everything else
+  from CodeMirror is Obsidian's own copy. Dependabot watches both.

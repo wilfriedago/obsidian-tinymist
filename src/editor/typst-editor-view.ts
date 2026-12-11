@@ -3,10 +3,12 @@ import { Annotation, type Extension, type Transaction } from '@codemirror/state'
 import { EditorView, keymap, type ViewUpdate } from '@codemirror/view'
 
 import { typst_lezer } from 'codemirror-lang-typst/lezer'
+import { MarkdownRenderer } from 'obsidian'
 
 import type { VaultPath } from '../shared/paths'
 import type { TextEdit } from '../typst/tinymist/protocol'
-import { createCompletionSource, createHoverExtension, type LanguageFeatureContext } from './language-features'
+import { createFileLinkExtension, followLinkAtCursor, type FileLinkContext, type LinkPlacement } from './file-links'
+import { createCompletionSource, createHoverExtension } from './language-features'
 import { offsetToPosition, positionToOffset, rangeToOffsets } from './positions'
 import { SourceEditorView, type SourceEditorHost } from './source-editor-view'
 
@@ -26,11 +28,11 @@ export const TYPST_EDITOR_VIEW_TYPE = 'typst-source'
  *
  * Syncing the buffer with Tinymist and painting diagnostics is shared with the
  * bibliography editor, in {@link SourceEditorView}. What lives here is what
- * only a Typst document has: the grammar, completion and hover, and the
- * preview it can be shown in.
+ * only a Typst document has: the grammar, completion and hover, paths that
+ * open the file they name, and the preview it can be shown in.
  */
 
-export interface TypstEditorHost extends SourceEditorHost, LanguageFeatureContext {
+export interface TypstEditorHost extends SourceEditorHost, FileLinkContext {
 	/** The cursor moved; used to drive source-to-preview scrolling. */
 	onCursorMoved(vaultPath: VaultPath, line: number, character: number): void
 	/** The user asked for the preview from the editor's own header. */
@@ -152,25 +154,43 @@ export class TypstEditorView extends SourceEditorView<TypstEditorHost> {
 	/**
 	 * Moves the cursor to a zero-based line/character and scrolls it into view.
 	 *
-	 * Used to answer a preview-to-source jump, so the resulting selection change
-	 * is annotated and any cursor push already queued is dropped. Otherwise the
-	 * move would be echoed straight back to the preview.
+	 * A jump that answers the preview is annotated, and any cursor push already
+	 * queued is dropped. Otherwise the move would be echoed straight back to the
+	 * preview. A jump from the outline is not: it is the user moving the caret,
+	 * and the preview should follow it like any other move.
+	 *
+	 * Only a jump from the outline takes the focus. A click in the preview
+	 * leaves it there, so the keys that scroll the preview keep working; the
+	 * caret is waiting where you clicked once you click into the editor.
 	 */
-	revealPosition(line: number, character: number): void {
+	revealPosition(line: number, character: number, origin: 'preview' | 'outline' = 'preview'): void {
 		const editor = this.editor
 		if (!editor) {
 			return
 		}
 
-		this.cancelCursorPush()
+		const fromPreview = origin === 'preview'
+		if (fromPreview) {
+			this.cancelCursorPush()
+		}
 
 		const offset = positionToOffset(editor.state.doc, { line, character })
 		editor.dispatch({
 			selection: { anchor: offset },
 			effects: EditorView.scrollIntoView(offset, { y: 'center' }),
-			annotations: previewOriginatedSelection.of(true)
+			...(fromPreview ? { annotations: previewOriginatedSelection.of(true) } : {})
 		})
-		editor.focus()
+		if (!fromPreview) {
+			editor.focus()
+		}
+	}
+
+	/**
+	 * Opens the file named by the path under the cursor, the keyboard's way to
+	 * what Mod-click does. With `checking`, only says whether there is one.
+	 */
+	followLinkAtCursor(placement: LinkPlacement, checking: boolean): boolean {
+		return this.editor ? followLinkAtCursor(this.editor, placement, checking) : false
 	}
 
 	/** The cursor's current position, for source-to-preview sync. */
@@ -196,7 +216,13 @@ export class TypstEditorView extends SourceEditorView<TypstEditorHost> {
 				activateOnTyping: true,
 				closeOnBlur: true
 			}),
-			createHoverExtension(this.host),
+			createHoverExtension({
+				...this.host,
+				// Relative links in the hover resolve against this document.
+				renderMarkdown: (markdown, el, component) =>
+					MarkdownRenderer.render(this.app, markdown, el, this.file?.path ?? '', component)
+			}),
+			createFileLinkExtension(this.host),
 			keymap.of(completionKeymap)
 		]
 	}

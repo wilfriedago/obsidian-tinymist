@@ -17,8 +17,9 @@ accessibility evaluation. What it works toward:
 
 - **Everything works from the keyboard.** The plugin's actions are commands,
   so the command palette reaches them, and you can give any of them a hotkey:
-  open or toggle the preview, export a PDF, format, create a file, or restart
-  Tinymist. The exceptions are listed under
+  open, toggle, or focus the preview, export a PDF, format, open a linked
+  file, show the outline, create a file, or restart Tinymist. The exceptions
+  are listed under
   [Known limitations](#known-limitations).
 - **The plugin follows your Obsidian setup.** Colors, fonts, and font sizes come
   from Obsidian's theme variables, so a high-contrast theme, a larger font, or a
@@ -118,22 +119,33 @@ year. If maintenance moves to someone else, this section will name them.
 
 ## Known limitations
 
-- **Keys pressed in the preview do not scroll it, and the preview cannot be
-  scrolled from outside.** The rendered document is in an isolated frame that
-  Obsidian cannot reach. To move through a document, scroll with the mouse or
-  trackpad, or move the caret in the editor: the preview follows it when
-  **Sync with the editor** is on. This is on the
+- **The arrow keys scroll the preview only after a click in it, and no key
+  turns the page.** The rendered document is in an isolated frame that
+  Obsidian cannot reach or scroll. Run **Typst: Focus preview** to use the
+  keys the preview answers without a click: `j` and `k` scroll a little, `h`
+  and `l` scroll further, and Ctrl/Cmd `=` and `-` zoom. With Tinymist 0.15.14
+  or later, the arrow keys, Space, PageUp, PageDown, Home, and End scroll once
+  you have clicked in the preview. Before 0.15.14, the arrow keys and Space do
+  nothing there. While the preview has focus, Obsidian's hotkeys do not reach
+  Obsidian. Click outside the preview to leave it. Tab leaves it too, but only
+  after stepping through every link in the document, and focusing a link
+  scrolls the preview to it. Moving the caret in the editor also scrolls the
+  preview, when **Sync with the editor** is on. Arrow keys without a click,
+  and page-by-page movement, are on the
   [roadmap](ROADMAP.md#keyboard-navigation-in-the-preview).
-- **A screen reader may not be able to read the rendered preview,** and the
-  preview's frame is not yet given a name to announce. The exported PDF is the
-  same document, and it opens in Obsidian's own PDF viewer.
+- **A screen reader may not be able to read the rendered preview.** The frame
+  is named after its document, but the pages inside it are drawn by Tinymist
+  and have not been tested with a screen reader. The exported PDF is the same
+  document, and it opens in Obsidian's own PDF viewer.
 - **Pinning the preview to one document is a button in the preview, not a
   command,** so it has no hotkey and is not in the command palette.
 - **An error's message opens only by hovering over it with the mouse.** The
   underline and the gutter marker show where the error is, but no keyboard
   command opens the message yet.
 - **Obsidian's outline, backlinks, and tags do not work for `.typ` files.**
-  A document outline is on the [roadmap](ROADMAP.md#document-outline).
+  **Show document outline** opens the plugin's own outline instead, which is a
+  keyboard-operable tree: one tab stop, arrow keys to move and fold, and Enter
+  to jump to a heading.
 
 ## Feedback and improvements
 
