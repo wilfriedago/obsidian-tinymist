@@ -11,6 +11,7 @@ at a real vault during development.
 | `errors.typ`                         | Semantic compile errors. Diagnostics must appear in the editor.                                                                                |
 | `syntax-error.typ`                   | A parse error, which Typst reports alone.                                                                                                      |
 | `unformatted.typ`                    | Messy but valid source. Formatting it returns an edit whose range starts part way in, which is the case that used to delete the file's header. |
+| `long.typ`                           | 21 pages, each numbered large, with one landscape and one short page. For scrolling and moving page by page through the preview.               |
 | `imports.typ` + `imports/shared.typ` | Multi-file resolution without a `typst.toml`.                                                                                                  |
 | `links.typ`                          | A path of every kind that Mod-click opens: an import, an include, an image, and data read with `read()` and `yaml()`.                          |
 | `project/`                           | A real project: `typst.toml`, template, bibliography, and an image asset. Exercises per-project root detection.                                |

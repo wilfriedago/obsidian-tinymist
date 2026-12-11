@@ -50,6 +50,9 @@ release turns them into its section and its GitHub release notes.
 - **Closing a preview no longer stops diagnostics for other files.** Tinymist
   kept compiling the closed preview's document until another preview started,
   whether the preview was closed in Obsidian or ended by Tinymist.
+- **Changing a preview's theme keeps your place.** Stepping the theme button
+  used to reload the preview and return you to the first page. The preview now
+  switches to the new theme in place and stays on the page you were reading.
 
 ### Security
 
