@@ -7,6 +7,13 @@ and the project uses [semantic versioning](https://semver.org/) in the `x.y.z`
 form Obsidian requires. Entries are written by hand under _Unreleased_; each
 release turns them into its section and its GitHub release notes.
 
+## [0.7.1](https://github.com/wilfriedago/obsidian-tinymist/compare/0.7.0...0.7.1) (2026-12-11)
+
+
+### Chores
+
+* merge develop into main for 0.7.1 ([#95](https://github.com/wilfriedago/obsidian-tinymist/issues/95)) ([324f844](https://github.com/wilfriedago/obsidian-tinymist/commit/324f844132458cea6e2ff9d48f88e23b779ac5b0))
+
 ## [Unreleased]
 
 ### Fixed
