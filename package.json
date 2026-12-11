@@ -64,7 +64,7 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@lezer/highlight": "1.2.5",
-    "@types/node": "26.6.12",
+    "@types/node": "^26.6.12",
     "eslint-plugin-obsidianmd": "0.6.0",
     "obsidian": "1.13.1",
     "simple-git-hooks": "^2.14.0",
