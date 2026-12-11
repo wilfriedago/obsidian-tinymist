@@ -47,6 +47,16 @@ release turns them into its section and its GitHub release notes.
   **Try again** button for after you disable the other plugin. The notice
   appears once, not on every settings change. Tracked in
   [#31](https://github.com/wilfriedago/obsidian-tinymist/issues/31).
+- **A document outline for Typst files.** Run **Show document outline** from
+  the command palette to open the headings of the Typst document you are
+  editing in the right sidebar, nested by level, where Obsidian's own Outline
+  sits. Click a heading, or select it with the arrow keys and press Enter, to
+  move the caret there; the preview follows. The outline follows the active
+  Typst document and updates as you type. Obsidian's own Outline only reads
+  Markdown and has no way for a plugin to fill it, so this is a view of its
+  own, built to look like it. Headings made with `#heading(...)` or brought in
+  by `#include` are not listed. Requested in
+  [#29](https://github.com/wilfriedago/obsidian-tinymist/issues/29).
 
 ### Changed
 

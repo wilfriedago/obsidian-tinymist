@@ -11,6 +11,7 @@ import { definitionLink, linkAt, stringLiteralAt, toFileLinks } from '../../src/
 import { offsetToPosition, rangeToOffsets } from '../../src/editor/positions'
 import { LogSink, Logger } from '../../src/shared/logging'
 import { absolutePathToFileUri } from '../../src/shared/paths'
+import { requestOutline, type OutlineHeading } from '../../src/typst/outline/outline'
 import { TinymistClient } from '../../src/typst/tinymist/client'
 import { buildPreviewArgs } from '../../src/typst/tinymist/config'
 import { TinymistManager } from '../../src/typst/tinymist/manager'
@@ -271,6 +272,30 @@ describe.runIf(process.env['SKIP_TINYMIST_TESTS'] !== '1')('Tinymist, live', () 
 			path: 'imports/shared.typ',
 			target: fileUri('imports/shared.typ')
 		})
+	})
+
+	it('outlines a document from its document symbols', async () => {
+		if (!available) return
+		const uri = openDocument('outline.typ')
+
+		const outline = await requestOutline(client, uri)
+		const titles = (headings: readonly OutlineHeading[]): unknown[] =>
+			headings.map((heading) => (heading.children.length > 0 ? [heading.title, titles(heading.children)] : heading.title))
+
+		// Nested by level, with `#let` bindings and the `<methods>` label left
+		// out. A heading made by `#heading(...)` is not a document symbol, which
+		// is the documented cost of reading the source rather than the layout.
+		expect(titles(outline ?? [])).toEqual([
+			['Introduction', [['Background with *markup*', [['Deep', ['Deeper']]]]]],
+			['Methods', [['Inside a block', ['A skipped level']]]],
+			'Conclusion'
+		])
+
+		// The position is where the heading's text starts, on its own line.
+		const source = readFileSync(resolve(VAULT, 'outline.typ'), 'utf8').split('\n')
+		const introduction = outline?.[0]
+		expect(introduction?.position.line).toBeDefined()
+		expect(source[introduction!.position.line]?.slice(introduction!.position.character)).toBe('Introduction')
 	})
 
 	it('formats a document', async () => {

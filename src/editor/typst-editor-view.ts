@@ -154,23 +154,27 @@ export class TypstEditorView extends SourceEditorView<TypstEditorHost> {
 	/**
 	 * Moves the cursor to a zero-based line/character and scrolls it into view.
 	 *
-	 * Used to answer a preview-to-source jump, so the resulting selection change
-	 * is annotated and any cursor push already queued is dropped. Otherwise the
-	 * move would be echoed straight back to the preview.
+	 * A jump that answers the preview is annotated, and any cursor push already
+	 * queued is dropped. Otherwise the move would be echoed straight back to the
+	 * preview. A jump from the outline is not: it is the user moving the caret,
+	 * and the preview should follow it like any other move.
 	 */
-	revealPosition(line: number, character: number): void {
+	revealPosition(line: number, character: number, origin: 'preview' | 'outline' = 'preview'): void {
 		const editor = this.editor
 		if (!editor) {
 			return
 		}
 
-		this.cancelCursorPush()
+		const fromPreview = origin === 'preview'
+		if (fromPreview) {
+			this.cancelCursorPush()
+		}
 
 		const offset = positionToOffset(editor.state.doc, { line, character })
 		editor.dispatch({
 			selection: { anchor: offset },
 			effects: EditorView.scrollIntoView(offset, { y: 'center' }),
-			annotations: previewOriginatedSelection.of(true)
+			...(fromPreview ? { annotations: previewOriginatedSelection.of(true) } : {})
 		})
 		editor.focus()
 	}

@@ -42,16 +42,17 @@ a port number. A view asks for a URL; the controller below it deals in commands.
 
 ## Layers
 
-| Layer        | Modules                                                                   | Knows about                                     |
-| ------------ | ------------------------------------------------------------------------- | ----------------------------------------------- |
-| Entry        | `main.ts`                                                                 | Composition only — no behaviour                 |
-| Coordination | `plugin/runtime.ts`, `plugin/commands.ts`, `plugin/status-bar.ts`         | Obsidian and the subsystems below               |
-| Editor       | `editor/*`                                                                | CodeMirror 6, LSP request shapes                |
-| Preview      | `preview/*`                                                               | A URL and a task lifetime                       |
-| Domain       | `typst/documents`, `typst/diagnostics`, `typst/project`, `typst/compiler` | Vault paths, LSP payloads                       |
-| Adapter      | `typst/tinymist/*`                                                        | Tinymist's process, protocol, and flags         |
-| Platform     | `platform/desktop.ts`                                                     | Node and Electron (one module: `child_process`) |
-| Shared       | `shared/*`                                                                | Nothing above it                                |
+| Layer        | Modules                                                                                    | Knows about                                     |
+| ------------ | ------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| Entry        | `main.ts`                                                                                  | Composition only — no behaviour                 |
+| Coordination | `plugin/runtime.ts`, `plugin/commands.ts`, `plugin/status-bar.ts`                          | Obsidian and the subsystems below               |
+| Editor       | `editor/*`                                                                                 | CodeMirror 6, LSP request shapes                |
+| Preview      | `preview/*`                                                                                | A URL and a task lifetime                       |
+| Outline      | `outline/*`                                                                                | A heading tree and the document it belongs to   |
+| Domain       | `typst/documents`, `typst/diagnostics`, `typst/project`, `typst/compiler`, `typst/outline` | Vault paths, LSP payloads                       |
+| Adapter      | `typst/tinymist/*`                                                                         | Tinymist's process, protocol, and flags         |
+| Platform     | `platform/desktop.ts`                                                                      | Node and Electron (one module: `child_process`) |
+| Shared       | `shared/*`                                                                                 | Nothing above it                                |
 
 `shared/paths.ts` is pure and takes the vault's base directory as an argument,
 which is what lets every path conversion be unit-tested without a live vault.
@@ -73,7 +74,8 @@ mistake, and the build is configured to make it impossible.
 
 The honest costs: Obsidian's find bar does not reach a custom `TextFileView`
 (CodeMirror's own search panel is registered instead), and Markdown features
-such as backlinks and the outline do not apply to `.typ` files.
+such as backlinks and the outline do not apply to `.typ` files. The outline
+has a stand-in, described below.
 
 ### The project root is Tinymist's decision, not ours
 
@@ -174,6 +176,29 @@ Which direction Tinymist uses to report a click depends on the client:
 notification, and without it Tinymist sends a standard `window/showDocument`
 request. The plugin sets the option and handles both, so neither a
 configuration change nor a future default can silently disable the feature.
+
+### The outline is a view of its own
+
+Obsidian's Outline cannot show a Typst document's headings. Its public API
+(`obsidian.d.ts`, 1.13.1) does not mention an outline at all, and the headings
+it lists are `CachedMetadata.headings` from `MetadataCache`, which plugins can
+read (`getFileCache`, `getCache`) but have no way to write, and which Obsidian
+fills only by parsing Markdown. Reaching the core view any other way means
+patching Obsidian's internals, which is fragile across releases and not
+something a community plugin should do.
+
+So `TypstOutlineView` is a sidebar leaf built with Obsidian's own `tree-item`
+classes, which makes it look like the core Outline in any theme. The runtime
+decides which document it shows, the way the Outline follows the active note:
+a Typst editor coming into focus is followed, another file in the main area
+clears it, and focus moving to a sidebar or a preview changes nothing.
+
+The headings come from `textDocument/documentSymbol`, not from the
+`tinymist/documentOutline` notification. That notification is sent by a
+preview, only while its frontend is connected, and locates each heading by page
+and coordinates rather than by source line. Document symbols need no preview
+and carry the line, which is what moving the caret needs. They are syntactic
+and per file, so `#heading(...)` calls and `#include`d files are not listed.
 
 ### Crash handling is a state machine, not a retry loop
 

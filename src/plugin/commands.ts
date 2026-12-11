@@ -101,6 +101,16 @@ export function registerCommands(plugin: Plugin, runtime: TypstRuntime): void {
 		})
 	})
 
+	// Unconditional, like Obsidian's own "Show outline": the view says when
+	// there is no Typst document to outline, and follows the next one opened.
+	plugin.addCommand({
+		id: 'show-outline',
+		name: 'Show document outline',
+		callback: () => {
+			void runtime.openOutline()
+		}
+	})
+
 	// Deliberately unconditional: the point of this command is to make a Typst
 	// file when there is not one open yet.
 	plugin.addCommand({

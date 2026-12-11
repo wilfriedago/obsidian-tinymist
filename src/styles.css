@@ -389,6 +389,25 @@
 	text-align: center;
 }
 
+/* ---- Outline ------------------------------------------------------------ */
+
+/* The tree uses Obsidian's own `tree-item` classes, so indentation, guides,
+   the fold arrow, and hover come from the theme, as they do in the core
+   Outline. Only what those classes leave out is here. */
+
+.tinymist-outline {
+	padding: var(--size-4-2) var(--size-4-3);
+}
+
+.tinymist-outline-item:focus-visible {
+	box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+	outline: none;
+}
+
+.tinymist-outline-item .tree-item-inner {
+	overflow-wrap: anywhere;
+}
+
 /* ---- Status bar --------------------------------------------------------- */
 
 .tinymist-status {

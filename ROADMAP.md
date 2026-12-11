@@ -100,21 +100,6 @@ Open questions, in the order they need answering:
 Nothing starts until (1) is answered, because the answer decides whether this
 is a small feature or a large one.
 
-### Document outline
-
-A long Typst document is currently unnavigable, while a Markdown note of the
-same length gets an outline for free. Tinymist answers
-`textDocument/documentSymbol` and additionally pushes
-`tinymist/documentOutline`, which the plugin subscribes to and ignores.
-
-**Verified**: `project/main.typ` returns `Introduction | Bibliography check`.
-
-The open question is where it goes. Obsidian's own outline view is built around
-Markdown, and whether a plugin can populate it for a custom file type is
-unestablished — so the first step is an hour spent finding out, not a design.
-If it cannot, the fallback is a small view of the plugin's own, which is more
-work and less native, and worth knowing before choosing.
-
 ### A tested-up-to Tinymist version
 
 The plugin enforces a minimum Tinymist version but no maximum, so an unrelated
