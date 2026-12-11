@@ -193,7 +193,7 @@ _Linked files_ — in `links.typ`
 - [ ] Closing the preview tab stops its server (`pgrep -f "tinymist"`).
 - [ ] Reopening it works.
 - [ ] Moving the cursor scrolls the preview to match.
-- [ ] Clicking rendered content moves the cursor in the source.
+- [ ] Clicking rendered content moves the cursor in the source, and the focus stays in the preview: `j` and `k` still scroll it.
 - [ ] After a preview click, the preview does **not** scroll again on its own (no sync loop).
 - [ ] Moving the caret afterwards still scrolls the preview, so suppression is not sticky.
 - [ ] In dark mode the page follows the theme.
@@ -207,7 +207,11 @@ _Linked files_ — in `links.typ`
 - [ ] Run from the preview tab itself, it does the same.
 - [ ] After it, a click outside the preview gives the focus back, and Obsidian's hotkeys work again.
 - [ ] In `basic.typ`, one Tab also leaves the preview. In `long.typ`, Tab first steps through its links.
-- [ ] With Tinymist 0.15.14 or later, after a click in `long.typ`'s preview, Up/Down, Space, and PageUp/PageDown scroll it.
+- [ ] Clicking the tab of `long.typ`'s preview, whether it was active or not, focuses it: `j` and `k` scroll it straight away.
+- [ ] Clicking the tab's close button, dragging the tab, or switching to the preview with Ctrl+Tab does not focus it, and Obsidian's hotkeys still work.
+- [ ] Clicking the tab of an editor or a note does not focus a preview, even one in the same tab group.
+- [ ] Focusing the preview from its tab or the command, Up/Down, Space, and PageUp/PageDown do not scroll it yet (see the README).
+- [ ] After a click on text in `long.typ`'s preview, Up/Down, Space, and PageUp/PageDown scroll it. A click on the margin between pages is not enough.
 - [ ] The command is not offered when no preview is rendering, or when the preview shows a message instead of a document.
 
 _Following the active document_

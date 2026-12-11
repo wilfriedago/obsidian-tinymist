@@ -51,7 +51,9 @@ export function registerCommands(plugin: Plugin, runtime: TypstRuntime): void {
 	})
 
 	// Keys pressed in the preview's frame never reach Obsidian, so moving the
-	// focus there is left to the reader rather than done on every tab switch.
+	// focus there is left to the reader rather than done on every tab switch:
+	// by clicking the preview's tab (see `TypstRuntime.onTabHeaderClick`) or,
+	// from the keyboard, with this command.
 	plugin.addCommand({
 		id: 'focus-preview',
 		name: 'Focus preview',

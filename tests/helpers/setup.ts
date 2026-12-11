@@ -12,3 +12,9 @@
 if (typeof globalThis.window === 'undefined') {
 	;(globalThis as { window?: unknown }).window = globalThis
 }
+
+// Obsidian's global for the focused window's document. The runtime listens
+// on it for clicks on tab headers; the stubbed `registerDomEvent` ignores it.
+if (typeof (globalThis as { activeDocument?: unknown }).activeDocument === 'undefined') {
+	;(globalThis as { activeDocument?: unknown }).activeDocument = {}
+}

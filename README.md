@@ -133,13 +133,15 @@ No default hotkeys are set, so nothing collides with yours. Bind your own under
 The preview's own controls float over the page: refresh, open source, and a
 theme button that steps between following the app, light, and dark.
 
-To read without the mouse, run **Typst: Focus preview**. Then `j` and `k`
-scroll a little, `h` and `l` scroll further, and Ctrl/Cmd `=` and `-` zoom.
-These keys come from Tinymist's preview. With Tinymist 0.15.14 or later, the
-arrow keys, Space, PageUp, and PageDown scroll too, but only after a click in
-the preview, and no key turns the page yet. While the preview has focus,
-Obsidian's hotkeys wait: click outside the preview to get them back. Tab also
-leaves it, after stepping through every link in the document.
+To read from the keyboard, click the preview's tab, or run **Typst: Focus
+preview**. Then `j` and `k` scroll a little, `h` and `l` scroll further, and
+Ctrl/Cmd `=` and `-` zoom. These keys come from Tinymist's preview. The arrow
+keys, Space, PageUp, and PageDown scroll it only once you have clicked on the
+document's text: Tinymist leaves them to the browser, which needs that click
+to know what to scroll. The click also moves the editor's caret there, but
+leaves the focus in the preview. No key turns the page yet. While the preview
+has focus, Obsidian's hotkeys wait: click outside the preview to get them back.
+Tab also leaves it, after stepping through every link in the document.
 
 To start a document, right-click any folder in the file explorer and choose
 **New Typst file**, or run **Typst: Create new Typst file**. Obsidian's own

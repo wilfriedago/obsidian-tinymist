@@ -147,7 +147,7 @@ describe('listening for new files', () => {
 				}
 			}
 		} as unknown as App
-		const runtime = new TypstRuntime(app, { registerEvent: vi.fn() } as unknown as Plugin)
+		const runtime = new TypstRuntime(app, { registerEvent: vi.fn(), registerDomEvent: vi.fn() } as unknown as Plugin)
 
 		;(runtime as unknown as { registerWorkspaceEvents(): void }).registerWorkspaceEvents()
 		const subscribed = () => vaultOn.mock.calls.map(([name]) => name as string)

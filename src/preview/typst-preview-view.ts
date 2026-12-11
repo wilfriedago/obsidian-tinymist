@@ -439,8 +439,9 @@ export class TypstPreviewView extends ItemView {
 	 * Keys pressed there go to Tinymist's preview frontend, which scrolls on
 	 * `j`/`k` and `h`/`l` and zooms on Ctrl/Cmd `=`/`-`. They also stop reaching
 	 * Obsidian, hotkeys included, until Tab or a click moves focus back out.
-	 * That is why this is a command the reader runs, and not something done
-	 * whenever the preview becomes active.
+	 * That is why the reader asks for it, by clicking the preview's tab or
+	 * running **Focus preview**, and it is not done whenever the preview
+	 * becomes active.
 	 */
 	focusFrame(): void {
 		this.frame?.focus()

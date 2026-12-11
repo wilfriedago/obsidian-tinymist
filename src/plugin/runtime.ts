@@ -338,6 +338,15 @@ export class TypstRuntime {
 	}
 
 	private registerWorkspaceEvents(): void {
+		// A click on a preview's tab moves the focus into the rendered document,
+		// in the main window and in any popout window opened later.
+		this.plugin.registerDomEvent(activeDocument, 'click', (event) => this.onTabHeaderClick(event))
+		this.plugin.registerEvent(
+			this.app.workspace.on('window-open', (win) => {
+				this.plugin.registerDomEvent(win.doc, 'click', (event) => this.onTabHeaderClick(event))
+			})
+		)
+
 		this.plugin.registerEvent(
 			this.app.workspace.on('active-leaf-change', (leaf) => {
 				this.updateStatusBar()
@@ -882,6 +891,37 @@ export class TypstRuntime {
 		// A chapter's preview shows its main document, so look it up by that.
 		const preview = active ?? (vaultPath ? this.findPreviewFor(this.knownMainDocumentFor(vaultPath)) : null)
 		return preview?.hasFrame() ? preview : null
+	}
+
+	/**
+	 * Focuses a preview's document when its tab is clicked, so its keys work
+	 * without running **Focus preview** first.
+	 *
+	 * Only a click on the tab: switching to the preview from the keyboard, or
+	 * by any other route, leaves the focus in Obsidian, where its hotkeys still
+	 * work. Keys pressed in the frame never reach Obsidian. Tab headers are not
+	 * part of Obsidian's API, so they are recognised by the classes Obsidian and
+	 * every theme style them by.
+	 */
+	private onTabHeaderClick(event: MouseEvent): void {
+		if (event.button !== 0) {
+			return
+		}
+		const node = event.targetNode
+		const target = node?.instanceOf(HTMLElement) ? node : null
+		const header = target?.closest('.workspace-tab-header')
+		if (!header || target?.closest('.workspace-tab-header-inner-close-button')) {
+			return
+		}
+		// After Obsidian has handled the click, which activates the tab and
+		// focuses it.
+		window.setTimeout(() => {
+			const preview = this.app.workspace.getActiveViewOfType(TypstPreviewView)
+			// The clicked tab is the active one, and in the same tab group.
+			if (preview?.hasFrame() && header.closest('.workspace-tabs')?.contains(preview.containerEl)) {
+				preview.focusFrame()
+			}
+		}, 0)
 	}
 
 	async focusPreview(preview: TypstPreviewView): Promise<void> {
