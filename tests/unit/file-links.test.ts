@@ -3,14 +3,22 @@ import { EditorState, Text } from '@codemirror/state'
 
 import { typst_lezer } from 'codemirror-lang-typst/lezer'
 import { TFile, type App, type WorkspaceLeaf } from 'obsidian'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vite-plus/test'
 
 import { definitionLink, linkAt, linkPlacement, stringLiteralAt, toFileLinks } from '../../src/editor/file-links'
 import { openLinkedFile } from '../../src/plugin/linked-files'
 // The stub `obsidian` resolves to at runtime, read directly for what it records.
 import { Notice } from '../helpers/obsidian-stub'
 
-const click = (modifiers: Partial<{ metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; button: number }>) => ({
+const click = (
+	modifiers: Partial<{
+		metaKey: boolean
+		ctrlKey: boolean
+		altKey: boolean
+		shiftKey: boolean
+		button: number
+	}>
+) => ({
 	metaKey: false,
 	ctrlKey: false,
 	altKey: false,
@@ -53,7 +61,10 @@ describe('stringLiteralAt', () => {
 		const from = source.indexOf('"b.png"')
 		expect(at('"b.png"', 0)).toEqual({ from, to: from + 7 })
 		expect(at('b.png')).toEqual({ from, to: from + 7 })
-		expect(at('"a.typ"', 3)).toEqual({ from: source.indexOf('"a.typ"'), to: source.indexOf('"a.typ"') + 7 })
+		expect(at('"a.typ"', 3)).toEqual({
+			from: source.indexOf('"a.typ"'),
+			to: source.indexOf('"a.typ"') + 7
+		})
 	})
 
 	it('is null outside a string, including quoted markup', () => {
@@ -66,7 +77,10 @@ describe('stringLiteralAt', () => {
 
 describe('toFileLinks', () => {
 	const doc = Text.of(['#image("b.png")', '#image("../../c.png")', '#link("https://typst.app")'])
-	const range = (line: number, start: number, end: number) => ({ start: { line, character: start }, end: { line, character: end } })
+	const range = (line: number, start: number, end: number) => ({
+		start: { line, character: start },
+		end: { line, character: end }
+	})
 
 	it('maps ranges to offsets and keeps local files', () => {
 		const links = toFileLinks(doc, [{ range: range(0, 8, 13), target: 'file:///v/b.png' }])
@@ -135,7 +149,9 @@ describe('openLinkedFile', () => {
 					return file
 				}
 			},
-			workspace: { getLeaf: (type: unknown) => leaf(type === 'tab' ? 'new tab' : `getLeaf(${String(type)})`) }
+			workspace: {
+				getLeaf: (type: unknown) => leaf(type === 'tab' ? 'new tab' : `getLeaf(${String(type)})`)
+			}
 		}
 		return { app: app as unknown as App, source: leaf('source') as unknown as WorkspaceLeaf }
 	}

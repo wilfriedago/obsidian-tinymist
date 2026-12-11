@@ -1,5 +1,5 @@
 import { MarkdownView, type App, type Plugin, type TFile, type WorkspaceLeaf } from 'obsidian'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { intendedPath, reopenOutsideMarkdown, restoreTypedExtension } from '../../src/plugin/new-file'
 import { TypstRuntime } from '../../src/plugin/runtime'
@@ -73,7 +73,12 @@ function appWith(options: { taken?: string[]; leaves?: { view: unknown; openFile
 	return { app, renameFile }
 }
 
-const newFile = (path: string, size = 0) => ({ path, extension: path.slice(path.lastIndexOf('.') + 1), stat: { size } }) as unknown as TFile
+const newFile = (path: string, size = 0) =>
+	({
+		path,
+		extension: path.slice(path.lastIndexOf('.') + 1),
+		stat: { size }
+	}) as unknown as TFile
 
 describe('restoreTypedExtension', () => {
 	it('renames the new file and reopens it out of the Markdown editor', async () => {
@@ -147,7 +152,10 @@ describe('listening for new files', () => {
 				}
 			}
 		} as unknown as App
-		const runtime = new TypstRuntime(app, { registerEvent: vi.fn(), registerDomEvent: vi.fn() } as unknown as Plugin)
+		const runtime = new TypstRuntime(app, {
+			registerEvent: vi.fn(),
+			registerDomEvent: vi.fn()
+		} as unknown as Plugin)
 
 		;(runtime as unknown as { registerWorkspaceEvents(): void }).registerWorkspaceEvents()
 		const subscribed = () => vaultOn.mock.calls.map(([name]) => name as string)

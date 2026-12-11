@@ -1,6 +1,6 @@
 import { EditorState, Text } from '@codemirror/state'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 
 import { rangeToOffsets } from '../../src/editor/positions'
 import type { TextEdit } from '../../src/typst/tinymist/protocol'

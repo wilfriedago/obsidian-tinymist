@@ -6,7 +6,7 @@ for plugins_, _Plugin guidelines_, and the _Manifest_ reference as of
 2026-09-17.
 
 Most of these are enforced mechanically: 32 `eslint-plugin-obsidianmd` rules,
-eight of them type-aware, run under oxlint (`pnpm lint`), and the manifest rules
+eight of them type-aware, run under Oxlint (`pnpm lint`), and the manifest rules
 in `scripts/validate-manifest.mjs`. Both run in CI.
 
 **Status: published.** The plugin is listed in the community directory as
@@ -26,7 +26,7 @@ automated review, and what was done about each, are in the table below.
 
 | Requirement                                           | Status | How                                                                                                                                                                                                        |
 | ----------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No obfuscated code                                    | ✅     | Plain TypeScript in `src/`; `main.js` is a plain esbuild bundle with a banner pointing at the repository. Minification only.                                                                               |
+| No obfuscated code                                    | ✅     | Plain TypeScript in `src/`; `main.js` is a plain bundle with a banner pointing at the repository. Minification only.                                                                                       |
 | No dynamic ads loaded over the internet               | ✅     | The plugin makes no network requests at all.                                                                                                                                                               |
 | No static ads outside the plugin's own interface      | ✅     | None anywhere.                                                                                                                                                                                             |
 | No client-side telemetry                              | ✅     | No analytics, no counters, no identifiers. Logging is local `console` output, off by default.                                                                                                              |
@@ -79,7 +79,7 @@ code was copied.
 
 | Guideline                                              | Status | How                                                                                                                                                                                                                   |
 | ------------------------------------------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Avoid the global `app`                                 | ✅     | Everything uses `this.app`, passed down from the plugin. An oxlint `no-restricted-globals` rule bans the global.                                                                                                      |
+| Avoid the global `app`                                 | ✅     | Everything uses `this.app`, passed down from the plugin. An Oxlint `no-restricted-globals` rule bans the global.                                                                                                      |
 | Avoid unnecessary console logging                      | ✅     | One writer (`shared/logging.ts`), level-gated, default `warn`. `info`/`debug` go to `console.debug`, which the console hides by default.                                                                              |
 | Organize code into folders                             | ✅     | 24 modules across `plugin/`, `editor/`, `preview/`, `typst/`, `settings/`, `platform/`, `shared/`.                                                                                                                    |
 | Rename placeholder class names                         | ✅     | No placeholder names remain.                                                                                                                                                                                          |
@@ -98,7 +98,7 @@ code was copied.
 | Popout window compatibility                            | ✅     | Timers go through `window.*` and DOM through `activeDocument`/`createDiv`, enforced by `obsidianmd/prefer-window-timers` and `prefer-active-doc` with no exemptions.                                                  |
 | Sentence case in UI text                               | ✅     | With proper nouns and acronyms capitalized ("Typst", "PDF", "PATH"), per the style guide. `obsidianmd/ui/sentence-case` flags these as warnings; the style guide's rule for acronyms and trademarks takes precedence. |
 | No hardcoded styling                                   | ✅     | All styling in `styles.css`, built on Obsidian's CSS variables. No `element.style` assignments.                                                                                                                       |
-| `const`/`let` over `var`, `async`/`await` over chains  | ✅     | Enforced by oxlint.                                                                                                                                                                                                   |
+| `const`/`let` over `var`, `async`/`await` over chains  | ✅     | Enforced by Oxlint.                                                                                                                                                                                                   |
 | Popout window compatibility                            | ✅     | `activeDocument`/`createDiv` rather than the `document` global, enforced by `obsidianmd/prefer-active-doc` and `prefer-create-el`.                                                                                    |
 
 ---

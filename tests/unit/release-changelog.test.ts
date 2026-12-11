@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 /**
  * The release workflow's changelog step, run the way the workflow runs it.
@@ -61,7 +61,11 @@ function run(changelog: string, ...args: string[]): { changelog: string; stdout:
 	writeFileSync(join(directory, 'CHANGELOG.md'), changelog)
 	writeFileSync(join(directory, 'package.json'), JSON.stringify({ version: '0.5.0' }))
 	// stderr piped, not inherited, so an expected failure does not print a stack trace into a passing run.
-	const stdout = execFileSync('node', [SCRIPT, ...args], { cwd: directory, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+	const stdout = execFileSync('node', [SCRIPT, ...args], {
+		cwd: directory,
+		encoding: 'utf8',
+		stdio: ['ignore', 'pipe', 'pipe']
+	})
 	return { changelog: readFileSync(join(directory, 'CHANGELOG.md'), 'utf8'), stdout }
 }
 

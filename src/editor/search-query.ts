@@ -29,7 +29,13 @@ export function buildSearchQuery(fields: SearchFields): SearchQuery {
 
 /** The same options with the search text emptied, for a panel that reopens with nothing selected. */
 export function clearedSearchQuery(query: SearchQuery): SearchQuery {
-	return buildSearchQuery({ ...query, search: '' })
+	return buildSearchQuery({
+		search: '',
+		replace: query.replace,
+		caseSensitive: query.caseSensitive,
+		regexp: query.regexp,
+		wholeWord: query.wholeWord
+	})
 }
 
 export interface MatchRange {

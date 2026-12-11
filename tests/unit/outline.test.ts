@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 
 import { headingKey } from '../../src/outline/typst-outline-view'
 import { HEADING_SYMBOL_KIND, UNTITLED_HEADING, buildOutline, type OutlineHeading } from '../../src/typst/outline/outline'
@@ -77,8 +77,16 @@ describe('buildOutline', () => {
 			null,
 			'heading',
 			{ kind: HEADING_SYMBOL_KIND, name: 'No range' },
-			{ kind: HEADING_SYMBOL_KIND, name: 'Negative', range: { start: { line: -1, character: 0 } } },
-			{ kind: HEADING_SYMBOL_KIND, name: 'Fractional', range: { start: { line: 1.5, character: 0 } } },
+			{
+				kind: HEADING_SYMBOL_KIND,
+				name: 'Negative',
+				range: { start: { line: -1, character: 0 } }
+			},
+			{
+				kind: HEADING_SYMBOL_KIND,
+				name: 'Fractional',
+				range: { start: { line: 1.5, character: 0 } }
+			},
 			{ name: 'No kind', range: { start: { line: 0, character: 0 } } },
 			heading('Kept', 4, 2, [{ kind: HEADING_SYMBOL_KIND }])
 		]

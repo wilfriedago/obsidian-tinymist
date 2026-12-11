@@ -108,7 +108,7 @@ export function definitionLink(
 	literal: { from: number; to: number },
 	response: Location | readonly (Location | LocationLink)[] | null
 ): FileLink | null {
-	const first = Array.isArray(response) ? response[0] : response
+	const first = isLocationList(response) ? response[0] : response
 	if (!first) {
 		return null
 	}
@@ -117,6 +117,16 @@ export function definitionLink(
 		return null
 	}
 	return { from: literal.from + 1, to: Math.max(literal.from + 1, literal.to - 1), target }
+}
+
+/**
+ * `Array.isArray` narrows a readonly array type to `any[]`, which would make
+ * every later read untyped. A guard of our own keeps the element type.
+ */
+function isLocationList(
+	response: Location | readonly (Location | LocationLink)[] | null
+): response is readonly (Location | LocationLink)[] {
+	return Array.isArray(response)
 }
 
 /* -------------------------------------------------------------------------- */

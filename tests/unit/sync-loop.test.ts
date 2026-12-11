@@ -1,6 +1,6 @@
 import { EditorState } from '@codemirror/state'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 
 import { isPreviewOriginatedSelection, previewOriginatedSelection } from '../../src/editor/typst-editor-view'
 

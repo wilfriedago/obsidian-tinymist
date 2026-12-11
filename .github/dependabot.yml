@@ -17,12 +17,9 @@ updates:
           - '@lezer/*'
       dev-tooling:
         patterns:
-          - 'oxlint'
-          - 'oxfmt'
+          - 'vite-plus'
           - 'eslint*'
           - 'typescript*'
-          - 'vitest'
-          - 'esbuild'
           - '@types/*'
     ignore:
       # Obsidian supplies CodeMirror at runtime, so these follow the app rather
